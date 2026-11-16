@@ -1157,7 +1157,6 @@ static const struct
    char s_5b3c8098[24];
    char s_ceb820ad[8];
    char s_63af41a7[25];
-   char s_a4b769ca[26];
 #ifdef HAVE_MIST
    char s_53788998[28];
 #endif
@@ -1740,6 +1739,7 @@ static const struct
    char s_9329c64c[9];
    char s_f8883f70[13];
    char s_09ba892e[6];
+   char s_047623ff[6];
    char s_58b9d895[16];
    char s_0a2aa953[13];
    char s_ffd0dac4[11];
@@ -2278,6 +2278,8 @@ static const struct
    char s_9eb59c3e[12];
    char s_34b2592a[12];
    char s_c7a27b20[10];
+   char s_d65a7d95[7];
+   char s_d6611158[7];
    char s_317b17ed[6];
    char s_94c8d15f[6];
    char s_de16b5d2[1];
@@ -2367,10 +2369,6 @@ static const struct
    char s_214b7699[11];
    char s_f90edcc2[55];
    char s_ad14307a[12];
-#if defined(RARCH_MOBILE)
-   char s_774121c7[57];
-   char s_774121c8[57];
-#endif
    char s_b0fb58d3[34];
    char s_b0fb58d4[34];
    char s_92a02470[30];
@@ -2537,7 +2535,6 @@ static const struct
    char s_aa08c6d6[68];
 #endif
 #endif
-   char s_27aef25c[49];
 #ifdef _3DS
    char s_2873cef1[82];
    char s_b4816da6[58];
@@ -3019,7 +3016,6 @@ static const struct
    char s_7963c9c6[65];
    char s_ee3a489b[52];
    char s_236bd8d5[54];
-   char s_87c7d8b8[108];
 #ifdef HAVE_MIST
    char s_40e907c6[57];
 #endif
@@ -3626,10 +3622,8 @@ static const struct
    char s_7e96b5ce[39];
    char s_c2314d30[210];
 #if defined(RARCH_MOBILE)
-   char s_82c9e375[183];
-   char s_82c9e376[173];
+   char s_82c9e376[151];
 #endif
-   char s_73658ec1[161];
    char s_73658ec2[151];
    char s_8010a29e[91];
    char s_81120e85[93];
@@ -5560,7 +5554,6 @@ static const struct
    "Plirapidigo de rulumado",
    "Aspekto",
    "Montri \"Konfigurdosiero\"",
-   "Montri konfirmajn kadrojn",
 #ifdef HAVE_MIST
    "Montri \"Administri kernojn\"",
 #endif
@@ -6151,6 +6144,7 @@ static const struct
    "Poentaro",
    "Seria numero",
    "Etoso",
+   "Marko",
    "Rangigo de TGDB",
    "Veturilspeco",
    "Vidigstilo",
@@ -6690,6 +6684,8 @@ static const struct
    "Malebligita",
    "Malebligita",
    "A\305\255tomata",
+   "Amba\305\255",
+   "Neniom",
    "180\302\260",
    "270\302\260",
    "",
@@ -6779,10 +6775,6 @@ static const struct
    "Rendimento",
    "Uzi argumentajn bufrojn de Metal (bezonas restartigon)",
    "Malflagrilo",
-#if defined(RARCH_MOBILE)
-   "Videja biaso X por la ankropunkto (vertikala orienti\304\235o)",
-   "Videja biaso Y por la ankropunkto (vertikala orienti\304\235o)",
-#endif
    "Videja biaso X por la ankropunkto",
    "Videja biaso Y por la ankropunkto",
    "Propra bilda proporcio (alto)",
@@ -6982,7 +6974,6 @@ static const struct
    "Malebligi ERTM de Bluetooth por ripari kupladon de kelkaj aparatoj.",
 #endif
 #endif
-   "Ser\304\211i aparatojn kun bluetooth kaj konekti ilin.",
 #ifdef _3DS
    "Havaja dosierujo de malsupra ekrano. Dosierujo devas inkluzivi \"bottom_menu.png\".",
    "Al\304\235ustigi la bluecon de la tiparo de la malsupra ekrano.",
@@ -7648,8 +7639,6 @@ static const struct
    "Maksimuma rapido de la kursoro kiam tenante direkton por rulumi.",
    "\305\234an\304\235i agordojn pri la aspekto de la menua ekrano.",
    "Montri la opcion \"Konfigurdosiero\" en la \304\210efa menuo.",
-   "Peti konfirmon anta\305\255 ol forlasi, reagordi a\305\255 fermi enhavon. Kiam malebligite, \304"
-   "\211i tiuj agojn okazos tuje.",
 #ifdef HAVE_MIST
    "Montri la opcion \"Administri kernojn\" en la \304\211efa menuo.",
 #endif
@@ -8522,14 +8511,9 @@ static const struct
    "\211i tion. \304\210i tio povas \"rompi\" kelkajn ombrigilojn, \304\211efe en kadukaj aparataroj"
    " a\305\255 malnovaj versioj de operaciumoj.",
 #if defined(RARCH_MOBILE)
-   "Horizontala pozicio de la enhavo kiam la videjo estas pli lar\304\235a ol la lar\304\235o de la "
-   "enhavo. 0.0 estas plej maldekstre, 0.5 estas centro, 1.0 estas plej dekstre. Vertikala orienti"
-   "\304\235o.",
    "Vertikala pozicio de la enhavo kiam la videjo estas pli alta ol la alto de la enhavo. 0.0 estas "
-   "plej supre, 0.5 estas centro, 1.0 estas plej malsupre. Vertikala orienti\304\235o.",
+   "plej supre, 0.5 estas centro, 1.0 estas plej malsupre.",
 #endif
-   "Horizontala pozicio de la enhavo kiam la videjo estas pli lar\304\235a ol la lar\304\235o de la "
-   "enhavo. 0.0 estas plej maldekstre, 0.5 estas centro, 1.0 estas plej dekstre.",
    "Vertikala pozicio de la enhavo kiam la videjo estas pli alta ol la alto de la enhavo. 0.0 estas "
    "plej supre, 0.5 estas centro, 1.0 estas plej malsupre.",
    "Propra videja alto uzata se la Bilda proporcio estas agordita al \"Propra bilda proporcio\".",
@@ -9166,7 +9150,7 @@ static const struct
  * compiler that pads this struct fails here instead of
  * misindexing at runtime. */
 typedef char msg_hash_eo_blob_check[
-      (sizeof(msg_hash_eo_blob) == (170775u
+      (sizeof(msg_hash_eo_blob) == (170451u
 #ifdef ANDROID
        + 312u
 #endif
@@ -9383,10 +9367,6 @@ typedef char msg_hash_eo_blob_check[
 #ifdef HAVE_ODROIDGO2
        + 12u
 #endif
-#if defined(RARCH_MOBILE)
-       + 57u
-       + 57u
-#endif
 #if defined (WIIU)
 #ifdef WIIU
        + 57u
@@ -9579,8 +9559,7 @@ typedef char msg_hash_eo_blob_check[
        + 60u
 #endif
 #if defined(RARCH_MOBILE)
-       + 183u
-       + 173u
+       + 151u
 #endif
 #if defined (WIIU)
 #ifdef WIIU
@@ -10754,7 +10733,6 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_SCROLL_FAST,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_SHOW_CONFIGURATIONS,
-   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_SHOW_CONFIRM,
 #ifdef HAVE_MIST
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_SHOW_CORE_MANAGER_STEAM,
 #endif
@@ -11336,6 +11314,7 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_SCORE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_SERIAL,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_SETTING,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_TAGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_TGDB_RATING,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_VEHICULAR,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_RDB_ENTRY_VISUAL,
@@ -11874,6 +11853,8 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_OPENXR_LASER_BEAM_OFF,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_OPENXR_LASER_OFF,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_OPENXR_REFRESH_AUTO,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_OPENXR_TOUCH_HANDS_BOTH,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_OPENXR_TOUCH_HANDS_NONE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_ORIENTATION_FLIPPED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_ORIENTATION_FLIPPED_ROTATED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_ORIENTATION_NORMAL,
@@ -11963,10 +11944,6 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_TEMPORAL_UPSCALER_QUALITY_PERFORMANCE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_USE_METAL_ARG_BUFFERS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VFILTER,
-#if defined(RARCH_MOBILE)
-   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VIEWPORT_BIAS_PORTRAIT_X,
-   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VIEWPORT_BIAS_PORTRAIT_Y,
-#endif
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VIEWPORT_BIAS_X,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VIEWPORT_BIAS_Y,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VIEWPORT_CUSTOM_HEIGHT,
@@ -12133,7 +12110,6 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_BLUETOOTH_ERTM_DISABLE,
 #endif
 #endif
-   (msg_hash_id_t)MENU_ENUM_SUBLABEL_BLUETOOTH_SETTINGS,
 #ifdef _3DS
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_BOTTOM_ASSETS_DIRECTORY,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_BOTTOM_FONT_COLOR_BLUE,
@@ -12615,7 +12591,6 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_SCROLL_FAST,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_SHOW_CONFIGURATIONS,
-   (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_SHOW_CONFIRM,
 #ifdef HAVE_MIST
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_SHOW_CORE_MANAGER_STEAM,
 #endif
@@ -13222,10 +13197,8 @@ static const msg_hash_id_t msg_hash_eo_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SYNCHRONIZATION_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_USE_METAL_ARG_BUFFERS,
 #if defined(RARCH_MOBILE)
-   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_BIAS_PORTRAIT_X,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_BIAS_PORTRAIT_Y,
 #endif
-   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_BIAS_X,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_BIAS_Y,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_CUSTOM_HEIGHT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_VIEWPORT_CUSTOM_WIDTH,

@@ -2389,6 +2389,8 @@ static uintptr_t ozone_entries_icon_get_texture(
       case MENU_ENUM_LABEL_DEFERRED_RETRO_ACHIEVEMENTS_SETTINGS_LIST:
       case MENU_ENUM_LABEL_SETTINGS_SHOW_ACHIEVEMENTS:
             return icons_tex[OZONE_ENTRIES_ICONS_TEXTURE_ACHIEVEMENTS];
+      case MENU_ENUM_LABEL_SETTINGS_SHOW_BLUETOOTH:
+            return icons_tex[OZONE_ENTRIES_ICONS_TEXTURE_BLUETOOTH];
       case MENU_ENUM_LABEL_NETWORK_INFORMATION:
       case MENU_ENUM_LABEL_NETWORK_SETTINGS:
       case MENU_ENUM_LABEL_SETTINGS_SHOW_NETWORK:
@@ -7900,6 +7902,7 @@ OZONE_NOINLINE static void ozone_draw_messagebox(
    font_data_impl_t font_data = ozone->fonts.entries_label;
    struct menu_state *menu_st = menu_state_get_ptr();
    bool confirm_dialog        = (menu_st->dialog_st.confirm_cmd) ? true : false;
+   bool landscape             = video_width >= video_height;
    gfx_display_ctx_driver_t
          *dispctx             = p_disp->dispctx;
    char *lines[256];
@@ -7915,11 +7918,10 @@ OZONE_NOINLINE static void ozone_draw_messagebox(
 
    msg_len                  = strlen(message);
    scale_factor             = ozone->last_scale_factor;
-   usable_width             = (int)width - (150 * 8 * scale_factor) / ((float)width / (float)height * 2.0f);
    line_height              = font_data.line_height * 1.20f;
-
+   usable_width             = (int)width - ((landscape ? 200 : 100) * scale_factor);
    if (usable_width < 1)
-      return;
+      usable_width = width;
 
    /* Split message into lines */
    remaining = (ozone->word_wrap)(
@@ -9179,6 +9181,7 @@ static enum menu_action ozone_parse_menu_entry_action(
             || ((ozone->flags & OZONE_FLAG_IS_PLAYLIST)
                && action == MENU_ACTION_OK
                && menu_media_selected_in_history(menu_st)))
+         && !(ozone->flags  & OZONE_FLAG_CURSOR_IN_SIDEBAR)
          && !(ozone->flags2 & OZONE_FLAG2_SHOW_FULLSCREEN_THUMBNAILS)
          && (action == MENU_ACTION_OK || action == MENU_ACTION_SELECT || action == MENU_ACTION_START)
          && menu_media_open_selected_file(menu_st, &ozone->thumbnails.left, &ozone->thumbnails.right,
@@ -10345,7 +10348,7 @@ static void ozone_refresh_thumbnail_image(void *data, size_t i)
    ozone_handle_t *ozone        = (ozone_handle_t*)data;
    struct menu_state   *menu_st = menu_state_get_ptr();
 
-   if (!ozone)
+   if (!ozone || menu_media_controls_settings_active(&ozone->media))
       return;
 
    ozone->flags &= ~OZONE_FLAG_SKIP_THUMBNAIL_RESET;
@@ -12919,8 +12922,9 @@ static void ozone_selection_changed(ozone_handle_t *ozone, bool allow_animation)
       ozone_update_scroll(ozone, allow_animation, node);
 
       /* Update thumbnail */
-      if (   gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
-          || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT))
+      if (!menu_media_controls_settings_active(&ozone->media)
+            && (gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_RIGHT)
+               || gfx_thumbnail_is_enabled(menu_st->thumbnail_path_data, GFX_THUMBNAIL_LEFT)))
       {
          bool update_thumbnails = false;
 

@@ -67,6 +67,8 @@ HAVE_RETROARCH_PLAYLIST_MANAGER=auto # iOS/tvOS + macOS 10.11+ playlist helper (
 
 # Networking and online services
 HAVE_NETWORKING=auto       # Networking features (recommended)
+HAVE_RTMP=auto             # Built-in RTMP/RTMPS publishing (requires networking and crypto)
+HAVE_RFLV=auto             # Built-in FLV muxing for native streaming
 HAVE_IFINFO=yes
 HAVE_NETPLAYDISCOVERY=yes  # Add netplay discovery (room creation, etc.)
 HAVE_NETWORKGAMEPAD=auto   # Networked game pad (plus baked-in core)
@@ -244,6 +246,7 @@ HAVE_RPNG=yes              # RPNG support
 HAVE_RBMP=yes              # RBMP support
 HAVE_RJPEG=yes             # RJPEG support
 HAVE_RTGA=yes              # RTGA support
+HAVE_RGIF=yes              # RGIF support
 HAVE_RDDS=yes              # DDS (DXT/BCn) support
 HAVE_RWEBP=yes             # RWEBP support
 HAVE_RWAV=yes              # WAV support

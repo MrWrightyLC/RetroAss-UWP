@@ -2540,10 +2540,12 @@ static bool d3d8_init_internal(d3d8_video_t *d3d,
 
    windowed_full         = settings->bools.video_windowed_fullscreen;
 
-   full_x                = (windowed_full || VIDEO_SCALE_W(info->dims)  == 0) ?
-      (mon_rect.right  - mon_rect.left) : VIDEO_SCALE_W(info->dims);
-   full_y                = (windowed_full || VIDEO_SCALE_H(info->dims) == 0) ?
-      (mon_rect.bottom - mon_rect.top)  : VIDEO_SCALE_H(info->dims);
+   full_x                = (windowed_full || VIDEO_SCALE_W(info->dims)  == 0)
+      ? (unsigned)(mon_rect.right  - mon_rect.left)
+      : VIDEO_SCALE_W(info->dims);
+   full_y                = (windowed_full || VIDEO_SCALE_H(info->dims) == 0)
+      ? (unsigned)(mon_rect.bottom - mon_rect.top)
+      : VIDEO_SCALE_H(info->dims);
 #else
    {
       unsigned full_dims;
@@ -3307,7 +3309,8 @@ static void d3d8_views_menu_viewport(d3d8_video_t *d3d, unsigned dims)
 {
    struct video_viewport vp;
    D3DVIEWPORT8 out;
-   memset(&vp, 0, sizeof(vp));
+   vp.pos       = 0;
+   vp.dims      = 0;
    vp.full_dims = dims;
    video_driver_update_viewport(&vp, false, d3d->keep_aspect, true);
    out.X        = (VIDEO_POS_X(vp.pos) > 0) ? VIDEO_POS_X(vp.pos) : 0;
@@ -3435,7 +3438,9 @@ static bool d3d8_frame(void *data, const void *frame,
    unsigned frame_width = VIDEO_SCALE_W(dims);
    unsigned frame_height = VIDEO_SCALE_H(dims);
    D3DVIEWPORT8 screen_vp;
+#ifdef HAVE_OVERLAY
    unsigned i                          = 0;
+#endif
    d3d8_video_t *d3d                    = (d3d8_video_t*)data;
    unsigned width                      = VIDEO_SCALE_W(video_info->dims);
    unsigned height                     = VIDEO_SCALE_H(video_info->dims);

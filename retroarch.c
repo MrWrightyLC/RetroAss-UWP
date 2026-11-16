@@ -132,6 +132,9 @@
 #include "location_driver.h"
 
 #include "runloop.h"
+#ifdef HAVE_VULKAN
+#include "gfx/common/vulkan_common.h"
+#endif
 #include "camera/camera_driver.h"
 #include "location_driver.h"
 #include "record/record_driver.h"
@@ -1575,7 +1578,7 @@ static void driver_adjust_system_rates(
       runloop_state_t *runloop_st,
       video_driver_state_t *video_st,
       settings_t *settings,
-      double *audio_input)
+      double *audio_input, bool video_timing_changed)
 {
    double input_sample_rate               = video_st->av_info.timing.sample_rate;
    double input_fps                       = video_st->av_info.timing.fps;
@@ -1589,14 +1592,15 @@ static void driver_adjust_system_rates(
    unsigned sync_plan                     = RUNLOOP_SYNC_VSYNC_HOLDS
          | (vrr_runloop_enable ? RUNLOOP_SYNC_EXACT_RATE : 0);
 #ifdef HAVE_OPENXR
-   unsigned headset_fit                   = video_xr_pace_interval(
-         video_st->headset_hz, (float)input_fps, audio_max_timing_skew,
-         MAXIMUM_SWAP_INTERVAL);
+   unsigned headset_fit                   = video_timing_changed
+      ? video_xr_pace_interval(video_st->headset_hz, (float)input_fps,
+            audio_max_timing_skew, MAXIMUM_SWAP_INTERVAL) : 0;
 #endif
 
    /* Update video swap interval if automatic
     * switching is enabled */
-   runloop_set_video_swap_interval(settings);
+   if (video_timing_changed)
+      runloop_set_video_swap_interval(settings);
    video_swap_interval = runloop_get_video_swap_interval(video_swap_interval);
 
 #ifdef HAVE_OPENXR
@@ -1604,17 +1608,20 @@ static void driver_adjust_system_rates(
     * its rate and interval stand in for the display's. Not under
     * threaded video, where the driver's frame, which waits for the
     * headset, does not hold the core. */
-   video_st->headset_vsync    = settings->bools.video_vsync;
-   video_st->headset_interval = (video_st->headset_vsync
-         && !video_driver_thread_wrapper_active()) ? headset_fit : 0;
-   /* A headset's own context begins and ends its frame in every core
-    * frame, so with no fit the core runs at the headset's rate; with a
-    * window, the window's vsync paces, and the wrapper holds the core
-    * at its own rate. */
-   video_st->headset_runloop_hz = (     !video_st->headset_interval
-         && !video_driver_thread_wrapper_active()
-         && video_context_driver_headset_inline())
-      ? video_st->headset_hz : 0.0f;
+   if (video_timing_changed)
+   {
+      video_st->headset_vsync    = settings->bools.video_vsync;
+      video_st->headset_interval = (video_st->headset_vsync
+            && !video_driver_thread_wrapper_active()) ? headset_fit : 0;
+      /* A headset's own context begins and ends its frame in every core
+       * frame, so with no fit the core runs at the headset's rate; with a
+       * window, the window's vsync paces, and the wrapper holds the core
+       * at its own rate. */
+      video_st->headset_runloop_hz = (     !video_st->headset_interval
+            && !video_driver_thread_wrapper_active()
+            && video_context_driver_headset_inline())
+         ? video_st->headset_hz : 0.0f;
+   }
    if (video_st->headset_interval)
    {
       video_refresh_rate    = video_st->headset_hz;
@@ -1623,10 +1630,12 @@ static void driver_adjust_system_rates(
       shader_subframes      = 1;
       vrr_runloop_enable    = false;
       sync_plan             = RUNLOOP_SYNC_VSYNC_HOLDS;
-      RARCH_LOG("[Video] The headset paces the core: %.2f Hz / %u.\n",
-            video_st->headset_hz, video_st->headset_interval);
+      if (video_timing_changed)
+         RARCH_LOG("[Video] The headset paces the core: %.2f Hz / %u.\n",
+               video_st->headset_hz, video_st->headset_interval);
    }
-   driver_headset_notice(runloop_st, video_st, headset_fit, input_fps);
+   if (video_timing_changed)
+      driver_headset_notice(runloop_st, video_st, headset_fit, input_fps);
 #endif
 
    if (input_fps > 0.0)
@@ -1635,18 +1644,20 @@ static void driver_adjust_system_rates(
 
       if (retro_atomic_load_acquire_int(&video_st->crt_switching_active))
          timing_skew_hz             = input_fps;
-      video_st->core_hz             = input_fps;
+      if (video_timing_changed)
+         video_st->core_hz          = input_fps;
 
       sync_plan = runloop_sync_plan_for(timing_skew_hz, (float)input_fps,
             ((float)black_frame_insertion + 1.0f)
             * (float)video_swap_interval * (float)shader_subframes,
             audio_max_timing_skew, vrr_runloop_enable);
 
-      if (!(sync_plan & RUNLOOP_SYNC_WITHIN_SKEW) && !vrr_runloop_enable)
+      if (video_timing_changed
+            && !(sync_plan & RUNLOOP_SYNC_WITHIN_SKEW) && !vrr_runloop_enable)
          RARCH_LOG("[Video] Timings deviate too much. Will not adjust."
                " (Display = %.2f Hz, Game = %.2f Hz)\n",
                timing_skew_hz, (float)input_fps);
-      else if (vrr_runloop_enable
+      else if (video_timing_changed && vrr_runloop_enable
             && (sync_plan & RUNLOOP_SYNC_VSYNC_HOLDS)
             && !(sync_plan & RUNLOOP_SYNC_EXACT_RATE))
          RARCH_LOG("[Video] Game FPS above what the display presents at "
@@ -1673,8 +1684,12 @@ static void driver_adjust_system_rates(
       else
          audio_st->input = input;
 
-      RARCH_LOG("[Audio] Set audio input rate to: %.2f Hz.\n", input);
+      if (video_timing_changed)
+         RARCH_LOG("[Audio] Set audio input rate to: %.2f Hz.\n", input);
    }
+
+   if (!video_timing_changed)
+      return;
 
    runloop_st->flags &= ~RUNLOOP_FLAG_FORCE_NONBLOCK;
 
@@ -1701,11 +1716,11 @@ static void driver_adjust_system_rates(
       driver_set_nonblock_state();
 }
 
-bool driver_set_audio_input_rate(void)
+bool driver_set_audio_input_rate(bool video_timing_changed)
 {
    double input = 0.0;
    driver_adjust_system_rates(runloop_state_get_ptr(), video_state_get_ptr(),
-         config_get_ptr(), &input);
+         config_get_ptr(), &input, video_timing_changed);
    return audio_driver_set_input_rate(input);
 }
 
@@ -1890,7 +1905,7 @@ void drivers_init(
    if (flags & (DRIVER_VIDEO_MASK | DRIVER_AUDIO_MASK))
       driver_adjust_system_rates(runloop_st, video_st, settings,
             (lifetime_flags & DRIVER_LIFETIME_AUDIO_CARRIED)
-            ? &carried_input : NULL);
+            ? &carried_input : NULL, true);
 
    if (     (lifetime_flags & DRIVER_LIFETIME_AUDIO_CARRIED)
          && !audio_driver_session_carry(carried_input))
@@ -2253,7 +2268,10 @@ void driver_uninit(int flags, enum driver_lifetime_flags lifetime_flags)
                                 | DRIVER_LIFETIME_SESSION_SWITCH))
             && (flags & DRIVER_VIDEO_MASK),
             video_st->data);
+      if (lifetime_flags & DRIVER_LIFETIME_SESSION_SWITCH)
+         video_driver_modify_disp_flags(VIDEO_FLAG_KEEP_VULKAN_SESSION, 0);
       video_driver_free_internal();
+      video_driver_modify_disp_flags(0, VIDEO_FLAG_KEEP_VULKAN_SESSION);
 #ifdef HAVE_THREADS
 #ifndef RETRO_ATOMIC_HAS_PTR
       /* The volatile-backend title fallback's lock - the only
@@ -2443,7 +2461,7 @@ bool driver_ctl(enum driver_ctl_state state, void *data)
                   && runloop_st->current_core_type == CORE_TYPE_DUMMY)
                video_st->av_info.timing.fps = *hz;
 
-            driver_adjust_system_rates(runloop_st, video_st, settings, NULL);
+            driver_adjust_system_rates(runloop_st, video_st, settings, NULL, true);
 
             /* Use the input rate adjusted for the new display timing. */
             audio_st->src_ratio_orig   =
@@ -3384,6 +3402,7 @@ enum rarch_content_type path_is_media_type(const char *path)
       case FILE_TYPE_TGA:
       case FILE_TYPE_BMP:
       case FILE_TYPE_WEBP:
+      case FILE_TYPE_GIF:
          return RARCH_CONTENT_IMAGE;
 #endif
       default:
@@ -5579,6 +5598,7 @@ bool command_event(enum event_command cmd, void *data)
                      const char *_msg = msg_hash_to_str(MSG_ADD_TO_PLAYLIST_FAILED);
                      runloop_msg_queue_push(_msg, strlen(_msg), 1, 180, true, NULL,
                            MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_ERROR);
+                     playlist_free(playlist);
                      return true;
                   }
 
@@ -5600,6 +5620,7 @@ bool command_event(enum event_command cmd, void *data)
                      runloop_msg_queue_push(_msg, strlen(_msg), 1, 180, true, NULL,
                            MESSAGE_QUEUE_ICON_DEFAULT, MESSAGE_QUEUE_CATEGORY_INFO);
                   }
+                  playlist_free(playlist);
                   menu_st->flags                  |= MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
                   if (menu_st->driver_ctx->environ_cb)
                      menu_st->driver_ctx->environ_cb(MENU_ENVIRON_RESET_HORIZONTAL_LIST,
@@ -7118,6 +7139,9 @@ void main_exit(void *args)
    runloop_core_probe_cache_free();
 #endif
    driver_uninit(DRIVERS_CMD_ALL, (enum driver_lifetime_flags)0);
+#ifdef HAVE_VULKAN
+   vulkan_context_session_cache_free();
+#endif
    /* an input driver kept for drivers that then failed to start */
    input_driver_drop_kept();
 
@@ -7661,6 +7685,9 @@ static void retroarch_print_features(void)
 #endif
 #ifdef HAVE_RTGA
    _len += _PSUPP_BUF(buf, _len, SUPPORTS_RTGA,            "RTGA",            "TGA (RTGA) image loading/encoding");
+#endif
+#ifdef HAVE_RGIF
+   _len += _PSUPP_BUF(buf, _len, SUPPORTS_RGIF,            "RGIF",            "GIF (RGIF) image loading");
 #endif
 #ifdef HAVE_RWEBP
    _len += _PSUPP_BUF(buf, _len, SUPPORTS_RWEBP,           "RWEBP",           "WebP (RWEBP) image loading");

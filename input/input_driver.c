@@ -2269,6 +2269,11 @@ void input_driver_publish_pointers(const input_pointer_frame_t *frames,
    input_pointer_frames_set(frames, NULL, count, flags);
 }
 
+input_pointer_frame_t *input_driver_pointers_lend(void)
+{
+   return input_pointers.frame;
+}
+
 #ifdef HAVE_VIDEO_WINDOWS
 void input_driver_publish_window_pointers(
       const input_pointer_frame_t *frames,
@@ -2292,18 +2297,22 @@ bool input_driver_poll_viewport(struct video_viewport *vp)
    return true;
 }
 
-static uint32_t input_touch_contacts[16];
-static int16_t  input_touch_angles[16];
-static unsigned input_touch_contact_count;
+/* lent by the driver until its next poll, or its free */
+static const uint32_t *input_touch_contacts;
+static const int16_t  *input_touch_angles;
+static unsigned        input_touch_contact_count;
 
 void input_driver_publish_touch_contacts(const uint32_t *contacts,
       const int16_t *angles, unsigned count)
 {
-   if (count > ARRAY_SIZE(input_touch_contacts))
-      count = ARRAY_SIZE(input_touch_contacts);
-   memcpy(input_touch_contacts, contacts, count * sizeof(*contacts));
-   memcpy(input_touch_angles,   angles,   count * sizeof(*angles));
+   input_touch_contacts      = contacts;
+   input_touch_angles        = angles;
    input_touch_contact_count = count;
+}
+
+uint32_t *input_driver_touches_lend(void)
+{
+   return input_pointers.touch_pos;
 }
 
 void input_driver_publish_touches(const uint32_t *pos, unsigned count,
@@ -6123,7 +6132,9 @@ static void input_overlay_get_eightway_contact(const input_overlay_t *ol,
    float w        = 0.0f;
    float h        = 0.0f;
 
-   memset(&vp, 0, sizeof(vp));
+   vp.pos         = 0;
+   vp.dims        = 0;
+   vp.full_dims   = 0;
    if (     touch_idx >= 0
          && (unsigned)touch_idx < input_touch_contact_count
          && input_driver_poll_viewport(&vp))
@@ -6164,10 +6175,10 @@ static bool input_overlay_poll(
       int16_t norm_x, int16_t norm_y, float touch_scale)
 {
    size_t i, j;
+   bool use_range_mod;
    struct overlay_desc *descs = ol->active->descs;
    unsigned int highest_prio  = 0;
    bool any_hitbox_pressed    = false;
-   bool use_range_mod;
 
    /* norm_x and norm_y is in [-0x7fff, 0x7fff] range,
     * like RETRO_DEVICE_POINTER. */
@@ -10479,6 +10490,8 @@ void input_driver_free_with_video(const void *video_data)
       return;
    }
 
+   /* the driver's contacts go with it */
+   input_touch_contact_count = 0;
    if (input_st->current_driver)
       if (input_st->current_driver->free)
          input_st->current_driver->free(input_st->current_data);
@@ -17904,8 +17917,10 @@ const input_pointer_view_t *input_driver_pointer_view(void)
    static input_pointer_view_t view;
    static unsigned             compiled;
 #ifdef HAVE_VIDEO_WINDOWS
-   /* the menu's window's touch: its last place */
+   /* the menu's window's touch, and the main window's mouse: their
+    * last places */
    static uint32_t             window_pos;
+   static uint32_t             mouse_pos;
    unsigned window;
    bool down;
 #endif
@@ -17962,7 +17977,7 @@ const input_pointer_view_t *input_driver_pointer_view(void)
    {
       uint32_t pos;
       view.flags    &= INPUT_PTR_VIEW_VALID | INPUT_PTR_VIEW_SCR_BACK;
-      view.mouse_pos = 0;
+      view.mouse_pos = mouse_pos;
       view.ptr_pos   = 0;
       if (input_driver_window_touch(window, 0, &pos, &down))
          window_pos  = pos;
@@ -17972,6 +17987,8 @@ const input_pointer_view_t *input_driver_pointer_view(void)
       if (down)
          view.flags |= INPUT_PTR_VIEW_SCR_PRESSED;
    }
+   else
+      mouse_pos      = view.mouse_pos;
 #endif
    return &view;
 }
@@ -18037,16 +18054,23 @@ int16_t input_driver_device_state(unsigned port,
          port, device, idx, id);
 }
 
-/* The same for the capture of a bind, which reads the mouse buttons
- * and the keys with the frontend's binds and the pad @joy_idx in
- * hand, as it always has. Only while input_driver_has_device_state(). */
+/* The same for the capture of a bind. A mouse is read from the pointer
+ * frame first, as input_driver_device_state() does; the driver is asked
+ * only where no frame holds it, with the frontend's binds and the pad
+ * @joy_idx in hand. Only while input_driver_has_device_state(). */
 int16_t input_driver_bind_capture_state(unsigned joy_idx, unsigned port,
       unsigned device, unsigned idx, unsigned id)
 {
    rarch_joypad_info_t joypad_info;
+   int16_t held;
    input_driver_state_t *input_st          = &input_driver_st;
    settings_t *settings                    = config_get_ptr();
    const input_device_driver_t *joypad     = input_st->primary_joypad;
+
+   /* a driver that publishes its mice does not answer for them */
+   if (     device == RETRO_DEVICE_MOUSE
+         && input_pointer_frame_read(port, device, idx, id, &held))
+      return held;
 
    if (joy_idx >= MAX_USERS)
       joy_idx                 = 0;
@@ -18071,6 +18095,39 @@ int16_t input_driver_bind_capture_state(unsigned joy_idx, unsigned port,
          port, device, idx, id);
 }
 
+void input_driver_bind_capture_keys(unsigned joy_idx, uint32_t *down)
+{
+   static uint16_t keys[RETROK_LAST];
+   /* no key is a hotkey's: each is read as the port's own */
+   static const uint8_t bind[RETROK_LAST] = {0};
+   input_driver_state_t *input_st         = &input_driver_st;
+   unsigned b;
+
+   if (input_st->current_driver->keys_down)
+   {
+      /* bit n is keys[n], so with each key its own number @down is
+       * written as it is kept */
+      if (!keys[RETROK_LAST - 1])
+         for (b = 0; b < RETROK_LAST; b++)
+            keys[b] = (uint16_t)b;
+      input_st->current_driver->keys_down(input_st->current_data, 0,
+            keys, bind, RETROK_LAST, down);
+      down[0] &= ~((1u << RETROK_BACKSPACE) - 1);
+#ifdef WEBOS
+      /* the remote's Back answers only a read of the key by itself */
+      if (input_driver_bind_capture_state(joy_idx, 0,
+               RETRO_DEVICE_KEYBOARD, 0, RETROK_BACKSPACE))
+         down[RETROK_BACKSPACE >> 5] |= (1u << (RETROK_BACKSPACE & 31));
+#endif
+      return;
+   }
+
+   for (b = RETROK_BACKSPACE; b < RETROK_LAST; b++)
+      if (input_driver_bind_capture_state(joy_idx, 0,
+               RETRO_DEVICE_KEYBOARD, 0, b))
+         down[b >> 5] |= (1u << (b & 31));
+}
+
 /* A controller as the controller has it - its own buttons, axes and
  * hats, not the RetroPad's - for the capture of a bind. The menu read
  * the joypad drivers for this itself, and polled them; it asks here.
@@ -18080,7 +18137,7 @@ int16_t input_driver_bind_capture_state(unsigned joy_idx, unsigned port,
  * mask of its directions held OR-ed in. With @poll the joypad driver
  * is polled first, as the capture does once a frame. */
 void input_driver_capture_pad(unsigned pad, bool poll,
-      bool *buttons, unsigned num_buttons,
+      input_bits_t *buttons, unsigned num_buttons,
       int16_t *axes, unsigned num_axes,
       uint16_t *hats, unsigned num_hats)
 {
@@ -18097,8 +18154,22 @@ void input_driver_capture_pad(unsigned pad, bool poll,
          joypad->poll();
 
       if (buttons)
-         for (i = 0; i < num_buttons; i++)
-            buttons[i] = joypad->button(pad, (uint16_t)i);
+      {
+         /* a driver checked to answer the same either way writes them
+          * all at once, where they are kept */
+         if (joypad->get_buttons && input_snapshot_driver_checked(joypad))
+         {
+            joypad->get_buttons(pad, buttons);
+            /* only the first @num_buttons are asked for */
+            for (i = num_buttons >> 5; i < ARRAY_SIZE(buttons->data); i++)
+               buttons->data[i] &= (i == (num_buttons >> 5))
+                  ? ((1u << (num_buttons & 31)) - 1) : 0;
+         }
+         else
+            for (i = 0; i < num_buttons; i++)
+               if (joypad->button(pad, (uint16_t)i))
+                  BIT256_SET_PTR(buttons, i);
+      }
 
       if (axes)
          for (i = 0; i < num_axes; i++)

@@ -1417,8 +1417,9 @@ void input_driver_set_platform_menu_button(bool held);
  *
  * input_driver_device_state(): a mouse, a pointer or a key; no binds
  * go to the driver.
- * input_driver_bind_capture_state(): the same with the frontend's
- * binds and the pad @joy_idx, as the capture of a bind reads them. */
+ * input_driver_bind_capture_state(): what the capture of a bind reads.
+ * A mouse comes from the pointer frame first; where no frame holds it,
+ * the driver is asked with the frontend's binds and the pad @joy_idx. */
 bool input_driver_has_device_state(void);
 
 /* A device's position in one call, packed with VIDEO_POS_PACK: the X and Y of a mouse
@@ -1431,6 +1432,9 @@ int16_t input_driver_device_state(unsigned port,
       unsigned device, unsigned idx, unsigned id);
 int16_t input_driver_bind_capture_state(unsigned joy_idx, unsigned port,
       unsigned device, unsigned idx, unsigned id);
+/* Every key down, a bit per key in @down, which the caller has cleared
+ * and holds RETROK_LAST bits. */
+void input_driver_bind_capture_keys(unsigned joy_idx, uint32_t *down);
 
 /* Port 0's mouse and first touch, read from the driver once per poll,
  * so every reader in a frame sees one state and a wheel notch once. */
@@ -1541,6 +1545,10 @@ enum input_pointers_flags
 void input_driver_publish_pointers(const input_pointer_frame_t *frames,
       unsigned count, unsigned flags);
 
+/* The frontend's own MAX_USERS frames: a driver with several mice
+ * writes them at its poll and publishes them, and nothing is copied. */
+input_pointer_frame_t *input_driver_pointers_lend(void);
+
 /* The window a device or a touch is in: 0 the main window, else a
  * screen's own, with the generation it was made with. */
 typedef struct input_video_window
@@ -1592,8 +1600,13 @@ unsigned input_driver_pointer_read_as(unsigned i);
  * radian, 0 upright and positive clockwise. From the driver's poll;
  * none is had again until the next. For the overlay's D-pad and face
  * buttons (input/common/overlay_contact.h). */
+/* @contacts and @angles are read where they are, and stay the driver's:
+ * they must last until its next poll. */
 void input_driver_publish_touch_contacts(const uint32_t *contacts,
       const int16_t *angles, unsigned count);
+/* The frontend's own INPUT_TOUCHES_MAX places: a driver writes them at
+ * its poll and publishes them, and nothing is copied. */
+uint32_t *input_driver_touches_lend(void);
 void input_driver_publish_touches(const uint32_t *pos, unsigned count,
       unsigned present, unsigned down);
 
@@ -1627,7 +1640,7 @@ const input_pointer_view_t *input_driver_pointer_view(void);
  * down, @axes with each axis's position, @hats with the directions
  * held OR-ed in. @poll polls the joypad drivers first. */
 void input_driver_capture_pad(unsigned pad, bool poll,
-      bool *buttons, unsigned num_buttons,
+      input_bits_t *buttons, unsigned num_buttons,
       int16_t *axes, unsigned num_axes,
       uint16_t *hats, unsigned num_hats);
 
