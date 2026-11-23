@@ -104,6 +104,12 @@ static gfx_display_ctx_driver_t *gfx_display_ctx_drivers[] = {
 #ifdef HAVE_GCM
    &gfx_display_ctx_rsx,
 #endif
+#ifdef HAVE_LIBNX
+   &gfx_display_ctx_switch,
+#endif
+#ifdef HAVE_DEKO3D
+   &gfx_display_ctx_deko3d,
+#endif
 #if defined(_WIN32) && !defined(_XBOX) && !defined(__WINRT__)
 #ifdef HAVE_GDI
    &gfx_display_ctx_gdi,
@@ -748,6 +754,7 @@ static void gfx_display_flush_impl(gfx_display_t *p_disp)
    draw.matrix_data        = NULL;
    draw.texture            = p_disp->batch_texture;
    draw.pipeline_id        = 0;
+   draw.effect             = NULL;
    draw.scale_factor       = 1.0f;
    draw.rotation           = 0.0f;
    p_disp->batch_quads     = 0;
@@ -905,8 +912,85 @@ struct video_coords *gfx_display_effect_coords(gfx_display_t *p_disp)
    return &coords;
 }
 
-/* An effect, drawn the way the driver draws its menu pipelines: over
- * the background's draw state, with the pipeline's own geometry */
+/* The installed effects. A slot is filled once, on the menu's thread,
+ * and its desc never changes after; the driver's program is made and
+ * dropped on the drawing thread. */
+#define GFX_DISPLAY_EFFECTS_MAX 16
+
+struct gfx_display_effect
+{
+   const gfx_display_effect_desc_t *desc;
+   void *program;
+   /* The driver was asked for its program */
+   bool made;
+};
+
+static gfx_display_effect_t gfx_display_effects[GFX_DISPLAY_EFFECTS_MAX];
+static retro_atomic_int_t gfx_display_effect_count;
+/* Raised for a new effect or a new driver, lowered by the drawing
+ * thread once it has made every program */
+static retro_atomic_int_t gfx_display_effects_pending;
+
+gfx_display_effect_t *gfx_display_effect_install(
+      const gfx_display_effect_desc_t *desc)
+{
+   int i;
+   int count = retro_atomic_load_acquire_int(&gfx_display_effect_count);
+   if (!desc)
+      return NULL;
+   for (i = 0; i < count; i++)
+      if (gfx_display_effects[i].desc == desc)
+         return &gfx_display_effects[i];
+   if (count >= GFX_DISPLAY_EFFECTS_MAX)
+      return NULL;
+   gfx_display_effects[count].desc    = desc;
+   gfx_display_effects[count].program = NULL;
+   gfx_display_effects[count].made    = false;
+   retro_atomic_store_release_int(&gfx_display_effect_count, count + 1);
+   retro_atomic_store_release_int(&gfx_display_effects_pending, 1);
+   return &gfx_display_effects[count];
+}
+
+void gfx_display_effects_lost(void)
+{
+   int i;
+   int count = retro_atomic_load_acquire_int(&gfx_display_effect_count);
+   for (i = 0; i < count; i++)
+   {
+      gfx_display_effects[i].program = NULL;
+      gfx_display_effects[i].made    = false;
+   }
+   dispgfx_st.bloom_effect = NULL;
+   dispgfx_st.bloom_wanted = false;
+   dispgfx_st.bloom_ready  = false;
+   retro_atomic_store_release_int(&gfx_display_effects_pending, 1);
+}
+
+#ifdef HAVE_SHADERPIPELINE
+/* Every installed effect's program, made at once, so that a menu
+ * switching effects later never waits on a compile */
+static void gfx_display_effects_make(gfx_display_ctx_driver_t *dispctx,
+      void *userdata)
+{
+   int i, count;
+   if (!retro_atomic_load_acquire_int(&gfx_display_effects_pending))
+      return;
+   retro_atomic_store_release_int(&gfx_display_effects_pending, 0);
+   count = retro_atomic_load_acquire_int(&gfx_display_effect_count);
+   for (i = 0; i < count; i++)
+   {
+      gfx_display_effect_t *fx = &gfx_display_effects[i];
+      if (fx->made)
+         continue;
+      fx->made    = true;
+      fx->program = dispctx->effect_install
+         ? dispctx->effect_install(userdata, fx->desc) : NULL;
+   }
+}
+#endif
+
+/* An effect, drawn with the program the driver made of it: over the
+ * background's draw state, with the effect's own geometry */
 static void gfx_display_mesh_draw_effect(gfx_display_t *p_disp,
       gfx_display_ctx_driver_t *dispctx, void *userdata,
       unsigned video_dims, const gfx_display_mesh_t *mesh,
@@ -916,6 +1000,14 @@ static void gfx_display_mesh_draw_effect(gfx_display_t *p_disp,
    gfx_display_ctx_draw_t draw;
    struct video_coords coords;
    retro_time_t now;
+   unsigned flags;
+
+   if (!md->effect)
+      return;
+   gfx_display_effects_make(dispctx, userdata);
+   if (!md->effect->program)
+      return;
+   flags             = md->effect->desc->flags;
 
    draw.pos          = VIDEO_POS_PACK(0, 0);
    draw.texture      = md->texture;
@@ -925,44 +1017,21 @@ static void gfx_display_mesh_draw_effect(gfx_display_t *p_disp,
    draw.tex_coord    = NULL;
    draw.vertex_count = 4;
    draw.pipeline_id  = 0;
+   draw.effect       = NULL;
    /* The drivers that stream an effect's geometry read its positions */
    if (!md->color || !mesh->positions)
       return;
    /* The colour keeps the alpha it carries */
    gfx_display_draw_bg(p_disp, &draw, &coords, userdata, true,
          md->color[3]);
+   draw.effect       = md->effect->program;
 
-   switch (md->program)
-   {
-      case GFX_MESH_PROGRAM_RIBBON:
-         draw.pipeline_id = VIDEO_SHADER_MENU;
-         break;
-      case GFX_MESH_PROGRAM_RIBBON_SIMPLE:
-         draw.pipeline_id = VIDEO_SHADER_MENU_2;
-         break;
-      case GFX_MESH_PROGRAM_SNOW_SIMPLE:
-         draw.pipeline_id = VIDEO_SHADER_MENU_3;
-         break;
-      case GFX_MESH_PROGRAM_SNOW:
-         draw.pipeline_id = VIDEO_SHADER_MENU_4;
-         break;
-      case GFX_MESH_PROGRAM_BOKEH:
-         draw.pipeline_id = VIDEO_SHADER_MENU_5;
-         break;
-      case GFX_MESH_PROGRAM_SNOWFLAKE:
-         draw.pipeline_id = VIDEO_SHADER_MENU_6;
-         break;
-      default:
-         draw.pipeline_id = VIDEO_SHADER_STOCK_BLEND;
-         break;
-   }
-
-   now = cpu_features_get_time_usec();
+   now = md->time;
    if (!p_disp->effect_start_time || now < p_disp->effect_start_time)
       p_disp->effect_start_time = now;
    p_disp->effect_time = (float)fmod(
          (now - p_disp->effect_start_time) * 0.0000006, 65536.0);
-   if (md->program == GFX_MESH_PROGRAM_RIBBON)
+   if (flags & GFX_EFFECT_RIBBON)
    {
       unsigned dims  = gfx_display_output_dims(p_disp, video_dims);
       p_disp->ribbon = &gfx_display_ribbon_st;
@@ -978,15 +1047,17 @@ static void gfx_display_mesh_draw_effect(gfx_display_t *p_disp,
    p_disp->effect_vertices = (md->vertex_count
          && md->vertex_count < mesh->vertex_count)
       ? md->vertex_count : mesh->vertex_count;
-   if (     md->program == GFX_MESH_PROGRAM_RIBBON && md->bloom
+   if (     (flags & GFX_EFFECT_RIBBON) && md->bloom
          && dispctx->bloom_begin && dispctx->bloom_end)
    {
       unsigned output_dims = gfx_display_output_dims(p_disp, video_dims);
       gfx_display_flush_as(p_disp, GFX_DISPLAY_FLUSH_DRAW);
       if (dispctx->bloom_composite)
       {
-         p_disp->bloom_mesh   = mesh;
-         p_disp->bloom_dims   = output_dims;
+         p_disp->bloom_mesh     = mesh;
+         p_disp->bloom_effect   = draw.effect;
+         p_disp->bloom_vertices = p_disp->effect_vertices;
+         p_disp->bloom_dims     = output_dims;
          p_disp->bloom_alpha  = md->color[3];
          p_disp->bloom_wanted = true;
       }
@@ -1016,7 +1087,7 @@ static void gfx_display_mesh_draw_effect(gfx_display_t *p_disp,
 #endif
 }
 
-void gfx_display_bloom_prepass(void *userdata)
+void gfx_display_bloom_prepass(void *userdata, retro_time_t now)
 {
 #ifdef HAVE_SHADERPIPELINE
    gfx_display_t *p_disp             = &dispgfx_st;
@@ -1031,13 +1102,14 @@ void gfx_display_bloom_prepass(void *userdata)
    p_disp->bloom_ready  = false;
    p_disp->ribbon_fresh = false;
    if (     !p_disp->bloom_wanted || !mesh || !dispctx
-         || !dispctx->bloom_composite || !output_dims)
+         || !dispctx->bloom_composite || !output_dims
+         || !p_disp->bloom_effect)
       return;
    p_disp->bloom_wanted = false;
 
    p_disp->ribbon = &gfx_display_ribbon_st;
    menu_ribbon_update(p_disp->ribbon,
-         cpu_features_get_time_usec() * 0.000001,
+         now * 0.000001,
          VIDEO_SCALE_W(output_dims), VIDEO_SCALE_H(output_dims),
          p_disp->bloom_alpha);
    p_disp->ribbon_fresh = true;
@@ -1053,13 +1125,16 @@ void gfx_display_bloom_prepass(void *userdata)
    draw.vertex       = NULL;
    draw.tex_coord    = NULL;
    draw.vertex_count = 4;
-   draw.pipeline_id  = VIDEO_SHADER_MENU;
+   draw.pipeline_id  = 0;
+   draw.effect       = NULL;
    gfx_display_draw_bg(p_disp, &draw, &coords, userdata, true,
          p_disp->bloom_alpha);
-   draw.pipeline_id  = VIDEO_SHADER_MENU;
+   draw.effect       = p_disp->bloom_effect;
 
    p_disp->effect_mesh     = mesh;
-   p_disp->effect_vertices = mesh->vertex_count;
+   p_disp->effect_vertices = (p_disp->bloom_vertices
+         && p_disp->bloom_vertices < mesh->vertex_count)
+      ? p_disp->bloom_vertices : mesh->vertex_count;
    gfx_display_blend_begin(dispctx, userdata);
    if (dispctx->draw_pipeline)
       dispctx->draw_pipeline(&draw, p_disp, userdata, bloom_dims);
@@ -1179,6 +1254,7 @@ static void gfx_display_mesh_draw_cpu(gfx_display_t *p_disp,
    draw.texture         = (md->program == GFX_MESH_PROGRAM_TEXTURED)
       ? md->texture : 0;
    draw.pipeline_id     = 0;
+   draw.effect          = NULL;
    draw.scale_factor    = 1.0f;
    draw.rotation        = 0.0f;
    draw.color           = col;
@@ -1198,7 +1274,7 @@ void gfx_display_mesh_draw(gfx_display_t *p_disp, void *userdata,
 
    if (!p_disp || !mesh || !md || !(dispctx = p_disp->dispctx))
       return;
-   if (md->program >= GFX_MESH_PROGRAM_BLEND)
+   if (md->program == GFX_MESH_PROGRAM_EFFECT)
    {
       gfx_display_mesh_draw_effect(p_disp, dispctx, userdata, video_dims,
             mesh, md);
@@ -1303,6 +1379,27 @@ void gfx_display_blend_end(gfx_display_ctx_driver_t *dispctx,
  * the helpers above it, which is what lets this file know the order
  * things are drawn in - and, when quads start being gathered rather
  * than drawn one at a time, where the gathered ones have to go out. */
+bool gfx_display_draw_media_shader(gfx_display_ctx_driver_t *dispctx,
+      void *userdata, uintptr_t texture, unsigned source_dims,
+      unsigned video_dims, unsigned pos, unsigned dims)
+{
+   gfx_display_t *p_disp = disp_get_ptr();
+   if (!dispctx || !dispctx->media_shader_draw) return false;
+   gfx_display_flush_as(p_disp, GFX_DISPLAY_FLUSH_DRAW);
+   if (gfx_display_stretched(p_disp, video_dims))
+   {
+      int x = VIDEO_POS_X(pos);
+      int x1 = gfx_display_stretch_x(p_disp, video_dims,
+            x + (int)VIDEO_SCALE_W(dims));
+      x = gfx_display_stretch_x(p_disp, video_dims, x);
+      pos = VIDEO_POS_PACK(x, VIDEO_POS_Y(pos));
+      dims = VIDEO_SCALE_PACK(x1 - x, VIDEO_SCALE_H(dims));
+      video_dims = p_disp->output_dims;
+   }
+   return dispctx->media_shader_draw(userdata, texture, source_dims,
+         video_dims, pos, dims);
+}
+
 void gfx_display_draw(gfx_display_ctx_driver_t *dispctx,
       gfx_display_ctx_draw_t *draw, void *userdata,
       unsigned video_dims)
@@ -1328,6 +1425,33 @@ void gfx_display_draw(gfx_display_ctx_driver_t *dispctx,
       return;
    }
    dispctx->draw(draw, userdata, video_dims);
+}
+
+bool gfx_display_draw_blur(
+      gfx_display_t *p_disp,
+      void *data,
+      unsigned video_dims,
+      int x, int y, unsigned dims,
+      float alpha, float dim)
+{
+   gfx_display_ctx_driver_t *dispctx = p_disp->dispctx;
+   unsigned w = VIDEO_SCALE_W(dims);
+   unsigned h = VIDEO_SCALE_H(dims);
+   if (     !dispctx || !dispctx->blur_rect || alpha <= 0.0f
+         || w < 8 || h < 8)
+      return false;
+   if (gfx_display_stretched(p_disp, video_dims))
+   {
+      int x1     = gfx_display_stretch_x(p_disp, video_dims, x + (int)w);
+      x          = gfx_display_stretch_x(p_disp, video_dims, x);
+      dims       = VIDEO_SCALE_PACK((unsigned)(x1 - x), h);
+      video_dims = p_disp->output_dims;
+   }
+   /* What is under it is drawn first */
+   gfx_display_flush_batch(p_disp);
+   return dispctx->blur_rect(data, video_dims, x, y, dims,
+         alpha > 1.0f ? 1.0f : alpha,
+         dim < 0.0f ? 0.0f : dim > 1.0f ? 1.0f : dim);
 }
 
 void gfx_display_draw_quad(
@@ -1374,6 +1498,7 @@ void gfx_display_draw_quad(
    draw.matrix_data     = NULL;
    draw.texture         = texture ? *texture : 0;
    draw.pipeline_id     = 0;
+   draw.effect          = NULL;
    draw.scale_factor    = 1.0f;
    draw.rotation        = 0.0f;
 
@@ -1519,6 +1644,7 @@ void gfx_display_draw_texture_slice(
    draw.coords              = &coords;
    draw.matrix_data         = mymat;
    draw.pipeline_id         = 0;
+   draw.effect              = NULL;
    coords.color             = (const float*)(color == NULL ? colors : color);
 
    draw.texture             = texture;
@@ -1700,6 +1826,7 @@ void gfx_display_draw_cursor(
    draw.matrix_data     = NULL;
    draw.texture         = texture;
    draw.pipeline_id     = 0;
+   draw.effect          = NULL;
    draw.scale_factor    = 1.0f;
    draw.rotation        = 0.0f;
 
@@ -1859,6 +1986,7 @@ void gfx_display_free(void)
 #endif
    p_disp->ribbon = NULL;
    p_disp->bloom_mesh   = NULL;
+   p_disp->bloom_effect = NULL;
    p_disp->bloom_wanted = false;
    p_disp->bloom_ready  = false;
    p_disp->ribbon_fresh = false;
@@ -1912,7 +2040,9 @@ bool gfx_display_init_first_driver(gfx_display_t *p_disp,
             && (!string_is_equal(video_driver, ident)))
          continue;
       RARCH_LOG("[Display] Found display driver: \"%s\".\n", ident);
-      p_disp->dispctx = dispctx;
+      /* Widget restarts leave the render owner's driver unchanged. */
+      if (p_disp->dispctx != dispctx)
+         p_disp->dispctx = dispctx;
       return true;
    }
    return false;

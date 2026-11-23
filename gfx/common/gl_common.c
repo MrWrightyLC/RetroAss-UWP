@@ -70,6 +70,13 @@ void gl_finish(void)
 #define GL_MENU_BLOOM_COLOR_ATTACHMENT0        GL_COLOR_ATTACHMENT0_EXT
 #define GL_MENU_BLOOM_READ_FRAMEBUFFER         GL_READ_FRAMEBUFFER_EXT
 #define GL_MENU_BLOOM_READ_FRAMEBUFFER_BINDING GL_READ_FRAMEBUFFER_BINDING_EXT
+#define GL_MENU_BLOOM_DRAW_FRAMEBUFFER         GL_DRAW_FRAMEBUFFER_EXT
+/* 10.4's OpenGL framework exports no framebuffer blit: a build that
+ * runs on 10.4, against whichever SDK, has no backdrop blur */
+#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) \
+   && (MAC_OS_X_VERSION_MIN_REQUIRED >= 1050)
+#define GL_MENU_BLUR_BLIT                      glBlitFramebufferEXT
+#endif
 #else
 #define GL_MENU_BLOOM_FRAMEBUFFER              GL_FRAMEBUFFER
 #define GL_MENU_BLOOM_FRAMEBUFFER_BINDING      GL_FRAMEBUFFER_BINDING
@@ -77,6 +84,11 @@ void gl_finish(void)
 #define GL_MENU_BLOOM_COLOR_ATTACHMENT0        GL_COLOR_ATTACHMENT0
 #define GL_MENU_BLOOM_READ_FRAMEBUFFER         GL_READ_FRAMEBUFFER
 #define GL_MENU_BLOOM_READ_FRAMEBUFFER_BINDING GL_READ_FRAMEBUFFER_BINDING
+#define GL_MENU_BLOOM_DRAW_FRAMEBUFFER         GL_DRAW_FRAMEBUFFER
+/* GLES 2 has no framebuffer blit: the backdrop blur is GLES 3 and up */
+#if !defined(HAVE_OPENGLES) || defined(HAVE_OPENGLES3)
+#define GL_MENU_BLUR_BLIT                      glBlitFramebuffer
+#endif
 #endif
 #include "menu_bloom.h"
 #include <gfx/gl_capabilities.h>
@@ -108,10 +120,18 @@ struct gl_menu_bloom
    GLint viewport[4];
    unsigned dims;
    unsigned passes;
+   /* The backdrop blur: its two small images and the copy
+    * (MENU_BLUR_COPY) */
+   GLuint blur_tex[3];
+   GLuint blur_fbo[3];
+   unsigned blur_dims;
    bool floating;
    bool failed;
    bool core;
    bool defer;
+   bool blur_floating;
+   bool blur_failed;
+   bool blur_checked;
 };
 
 static GLuint gl_menu_bloom_shader(GLenum type, const char *prefix,
@@ -192,6 +212,8 @@ void gl_menu_bloom_free(gl_menu_bloom_t **bloom)
       return;
    glDeleteTextures(2, b->tex);
    glDeleteFramebuffers(2, b->fbo);
+   glDeleteTextures(3, b->blur_tex);
+   glDeleteFramebuffers(3, b->blur_fbo);
    if (b->vbo)
       glDeleteBuffers(1, &b->vbo);
    if (b->prog)
@@ -221,6 +243,39 @@ static void gl_menu_bloom_restore(gl_menu_bloom_t *b)
    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+/* One image the passes draw into and read, @w x @h, attached to @fbo;
+ * false when the framebuffer is not complete */
+static bool gl_menu_bloom_image(GLuint tex, GLuint fbo,
+      unsigned w, unsigned h, bool floating, bool es, bool es3)
+{
+   glBindTexture(GL_TEXTURE_2D, tex);
+   glTexImage2D(GL_TEXTURE_2D, 0,
+         floating && (!es || es3) ? GL_RGBA16F : GL_RGBA,
+         w, h, 0, GL_RGBA, floating
+            ? (es && !es3 ? GL_HALF_FLOAT_OES : GL_HALF_FLOAT)
+            : GL_UNSIGNED_BYTE, NULL);
+   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+   glBindFramebuffer(GL_MENU_BLOOM_FRAMEBUFFER, fbo);
+   glFramebufferTexture2D(GL_MENU_BLOOM_FRAMEBUFFER,
+         GL_MENU_BLOOM_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+   return glCheckFramebufferStatus(GL_MENU_BLOOM_FRAMEBUFFER)
+      == GL_MENU_BLOOM_FRAMEBUFFER_COMPLETE;
+}
+
+/* Whether the images can be half float */
+static bool gl_menu_bloom_float_ok(bool es, bool es3)
+{
+   return es
+      ? (es3 ? gl_query_extension("EXT_color_buffer_float")
+            || gl_query_extension("EXT_color_buffer_half_float")
+         : gl_query_extension("EXT_color_buffer_half_float")
+            && gl_query_extension("OES_texture_half_float_linear"))
+      : gl_check_capability(GL_CAPS_FP_FBO);
+}
+
 static bool gl_menu_bloom_targets(gl_menu_bloom_t *b, unsigned small_dims,
       bool es)
 {
@@ -234,30 +289,11 @@ static bool gl_menu_bloom_targets(gl_menu_bloom_t *b, unsigned small_dims,
    for (attempt = 0; attempt < 2; attempt++)
    {
       bool es3 = es && gl_check_capability(GL_CAPS_GLES3_SUPPORTED);
-      bool floating = attempt == 0 && (es
-         ? (es3 ? gl_query_extension("EXT_color_buffer_float")
-               || gl_query_extension("EXT_color_buffer_half_float")
-            : gl_query_extension("EXT_color_buffer_half_float")
-               && gl_query_extension("OES_texture_half_float_linear"))
-         : gl_check_capability(GL_CAPS_FP_FBO));
+      bool floating = attempt == 0 && gl_menu_bloom_float_ok(es, es3);
       for (i = 0; i < 2; i++)
-      {
-         glBindTexture(GL_TEXTURE_2D, b->tex[i]);
-         glTexImage2D(GL_TEXTURE_2D, 0,
-               floating && (!es || es3) ? GL_RGBA16F : GL_RGBA,
-               w, h, 0, GL_RGBA, floating
-                  ? (es && !es3 ? GL_HALF_FLOAT_OES : GL_HALF_FLOAT)
-                  : GL_UNSIGNED_BYTE, NULL);
-         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-         glBindFramebuffer(GL_MENU_BLOOM_FRAMEBUFFER, b->fbo[i]);
-         glFramebufferTexture2D(GL_MENU_BLOOM_FRAMEBUFFER, GL_MENU_BLOOM_COLOR_ATTACHMENT0,
-               GL_TEXTURE_2D, b->tex[i], 0);
-         if (glCheckFramebufferStatus(GL_MENU_BLOOM_FRAMEBUFFER) != GL_MENU_BLOOM_FRAMEBUFFER_COMPLETE)
+         if (!gl_menu_bloom_image(b->tex[i], b->fbo[i], w, h,
+                  floating, es, es3))
             break;
-      }
       if (i == 2)
       {
          b->dims     = small_dims;
@@ -378,6 +414,9 @@ static void gl_menu_bloom_passes(gl_menu_bloom_t *b, unsigned dims,
       glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
    }
    glDisableVertexAttribArray(0);
+   /* Not left bound: a GLSL program wins over the Cg backend's ARB
+    * programs, which gl2 binds without touching this */
+   glUseProgram(0);
 }
 
 void gl_menu_bloom_end(gl_menu_bloom_t *b, unsigned dims, bool defer)
@@ -398,6 +437,200 @@ void gl_menu_bloom_composite(gl_menu_bloom_t *b, unsigned dims)
    glBindBuffer(GL_ARRAY_BUFFER, 0);
    glBindTexture(GL_TEXTURE_2D, 0);
 }
+
+#ifdef GL_MENU_BLUR_BLIT
+/* Whether the context blits between framebuffers: GL 3 and GLES 3,
+ * or a desktop context with the extensions */
+static bool gl_menu_blur_supported(bool core, bool es)
+{
+   const char *ver;
+   if (es)
+      return gl_check_capability(GL_CAPS_GLES3_SUPPORTED);
+   if (core)
+      return true;
+#if !defined(__MACH__)
+   if (!glBlitFramebuffer)
+      return false;
+#endif
+   ver = (const char*)glGetString(GL_VERSION);
+   return (ver && ver[0] >= '3' && ver[0] <= '9')
+      || gl_query_extension("ARB_framebuffer_object")
+      || gl_query_extension("EXT_framebuffer_blit");
+}
+
+/* The two small images and the copy, as the glow makes its own */
+static bool gl_menu_blur_targets(gl_menu_bloom_t *b, unsigned small_dims,
+      bool es)
+{
+   unsigned i, attempt;
+   unsigned copy_dims = MENU_BLUR_COPY_DIMS(small_dims);
+   glDeleteTextures(3, b->blur_tex);
+   glDeleteFramebuffers(3, b->blur_fbo);
+   glGenTextures(3, b->blur_tex);
+   glGenFramebuffers(3, b->blur_fbo);
+   for (attempt = 0; attempt < 2; attempt++)
+   {
+      bool es3      = es && gl_check_capability(GL_CAPS_GLES3_SUPPORTED);
+      bool floating = attempt == 0 && gl_menu_bloom_float_ok(es, es3);
+      for (i = 0; i < 3; i++)
+      {
+         unsigned d = i == MENU_BLUR_COPY ? copy_dims : small_dims;
+         if (!gl_menu_bloom_image(b->blur_tex[i], b->blur_fbo[i],
+                  VIDEO_SCALE_W(d), VIDEO_SCALE_H(d), floating, es, es3))
+            break;
+      }
+      if (i == 3)
+      {
+         b->blur_dims     = small_dims;
+         b->blur_floating = floating;
+         return true;
+      }
+   }
+   return false;
+}
+
+bool gl_menu_blur(gl_menu_bloom_t **bloom, unsigned video_dims,
+      int x, int y, unsigned dims, float alpha, float dim,
+      bool core, bool es)
+{
+   menu_bloom_pass_t plan[MENU_BLUR_PASSES];
+   gl_menu_bloom_t *b = *bloom;
+   GLint target, read_target = 0, viewport[4];
+   GLint scissor_box[4] = { 0, 0, 0, 0 };
+   GLboolean scissor;
+   unsigned i, blur_size, copy_dims;
+   int vh = (int)VIDEO_SCALE_H(video_dims);
+   int x0 = x < 0 ? 0 : x;
+   int y0 = y < 0 ? 0 : y;
+   int x1 = x + (int)VIDEO_SCALE_W(dims);
+   int y1 = y + (int)VIDEO_SCALE_H(dims);
+   float c;
+   if (x1 > (int)VIDEO_SCALE_W(video_dims))
+      x1 = (int)VIDEO_SCALE_W(video_dims);
+   if (y1 > vh)
+      y1 = vh;
+   if (x1 - x0 < 8 || y1 - y0 < 8)
+      return false;
+#ifndef HAVE_OPENGLES
+   if (!glCreateShader || !glGenFramebuffers)
+      return false;
+#endif
+   if (!b && !(b = *bloom = (gl_menu_bloom_t*)calloc(1, sizeof(*b))))
+      return false;
+   if (b->blur_failed)
+      return false;
+   if (!b->blur_checked)
+   {
+      b->blur_checked = true;
+      if (!gl_menu_blur_supported(core, es))
+      {
+         b->blur_failed = true;
+         return false;
+      }
+   }
+   blur_size     = menu_blur_dims(VIDEO_SCALE_PACK(x1 - x0, y1 - y0));
+   copy_dims = MENU_BLUR_COPY_DIMS(blur_size);
+
+   glGetIntegerv(GL_MENU_BLOOM_FRAMEBUFFER_BINDING, &target);
+#ifndef HAVE_OPENGLES2
+   if (core)
+      glGetIntegerv(GL_MENU_BLOOM_READ_FRAMEBUFFER_BINDING, &read_target);
+#endif
+   glGetIntegerv(GL_VIEWPORT, viewport);
+   if ((scissor = glIsEnabled(GL_SCISSOR_TEST)))
+      glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
+   glDisable(GL_SCISSOR_TEST);
+   glActiveTexture(GL_TEXTURE0);
+   b->core = core;
+   if (     (!b->prog && !gl_menu_bloom_program(b, core, es))
+         || (blur_size != b->blur_dims && !gl_menu_blur_targets(b, blur_size, es)))
+   {
+      b->blur_failed = true;
+      glBindFramebuffer(GL_MENU_BLOOM_FRAMEBUFFER, target);
+      goto restore;
+   }
+
+   /* What is drawn so far, halved into the copy; GL's rows run up */
+   glBindFramebuffer(GL_MENU_BLOOM_READ_FRAMEBUFFER, target);
+   glBindFramebuffer(GL_MENU_BLOOM_DRAW_FRAMEBUFFER,
+         b->blur_fbo[MENU_BLUR_COPY]);
+   GL_MENU_BLUR_BLIT(x0, vh - y1, x1, vh - y0,
+         0, 0, VIDEO_SCALE_W(copy_dims), VIDEO_SCALE_H(copy_dims),
+         GL_COLOR_BUFFER_BIT, GL_LINEAR);
+
+   glUseProgram(b->prog);
+   glUniform1i(b->source, 0);
+#ifndef HAVE_OPENGLES2
+   if (core
+#ifndef HAVE_OPENGLES
+         && glBindSampler
+#endif
+      )
+      glBindSampler(0, 0);
+#endif
+   glBindBuffer(GL_ARRAY_BUFFER, b->vbo);
+   glEnableVertexAttribArray(0);
+   glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, NULL);
+   glDisable(GL_BLEND);
+   glViewport(0, 0, VIDEO_SCALE_W(blur_size), VIDEO_SCALE_H(blur_size));
+   menu_blur_plan(plan, blur_size);
+   for (i = 0; i < MENU_BLUR_PASSES; i++)
+   {
+      glBindFramebuffer(GL_MENU_BLOOM_FRAMEBUFFER, b->blur_fbo[plan[i].dst]);
+      glBindTexture(GL_TEXTURE_2D, b->blur_tex[plan[i].src]);
+      glUniform2f(b->step, plan[i].params[0], plan[i].params[1]);
+      glUniform1f(b->threshold, plan[i].params[2]);
+      glUniform1f(b->gain, plan[i].params[3]);
+      glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+   }
+
+   /* Back over the rect: the gain darkens the blurred image and the
+    * blend constants fade it in and darken what it is faded over -
+    * blurred * (1 - dim) * alpha + drawn * (1 - alpha) * (1 - dim) */
+   glBindFramebuffer(GL_MENU_BLOOM_FRAMEBUFFER, target);
+   glViewport(x0, vh - y1, x1 - x0, y1 - y0);
+   glBindTexture(GL_TEXTURE_2D, b->blur_tex[0]);
+   glUniform2f(b->step, 0.0f, 0.0f);
+   glUniform1f(b->gain, 1.0f - dim);
+   c = 1.0f - (1.0f - alpha) * (1.0f - dim);
+   glEnable(GL_BLEND);
+   glBlendColor(c, c, c, alpha);
+   glBlendFuncSeparate(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_COLOR,
+         GL_ZERO, GL_ONE);
+   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+   glDisable(GL_BLEND);
+   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+   glDisableVertexAttribArray(0);
+   glUseProgram(0);
+
+restore:
+#ifndef HAVE_OPENGLES2
+   if (core)
+      glBindFramebuffer(GL_MENU_BLOOM_READ_FRAMEBUFFER, read_target);
+#endif
+   glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+   if (scissor)
+   {
+      glEnable(GL_SCISSOR_TEST);
+      glScissor(scissor_box[0], scissor_box[1],
+            scissor_box[2], scissor_box[3]);
+   }
+   glBindBuffer(GL_ARRAY_BUFFER, 0);
+   glBindTexture(GL_TEXTURE_2D, 0);
+   return !b->blur_failed;
+}
+#elif defined(HAVE_GL_MENU_BLUR)
+/* No framebuffer blit to read the backdrop with (10.4's framework):
+ * dialogs are drawn over the plain dim */
+bool gl_menu_blur(gl_menu_bloom_t **bloom, unsigned video_dims,
+      int x, int y, unsigned dims, float alpha, float dim,
+      bool core, bool es)
+{
+   (void)bloom; (void)video_dims; (void)x; (void)y; (void)dims;
+   (void)alpha; (void)dim; (void)core; (void)es;
+   return false;
+}
+#endif
 #endif
 
 #ifdef HAVE_GL_FRAME_MEM
@@ -936,7 +1169,8 @@ void gl_frame_mem_destroy(gl_frame_mem_t **fm)
 struct gl_planar_tex
 {
    gl_planar_tex_t *next;
-   GLuint tex;   /* RGBA, the handle */
+   GLuint tex;   /* RGBA, the public handle */
+   GLuint target; /* Current conversion attachment, possibly pooled */
    GLuint plane[3];
    GLuint fbo;
    unsigned w;
@@ -1125,9 +1359,9 @@ static void gl_planar_plane(GLenum fmt, unsigned bpp, unsigned w,
 }
 
 /* The planes of @ti into @t's textures and the draw that converts them
- * into @t->tex, the driver's state put back as it was */
+ * into @target, the driver's state put back as it was */
 static bool gl_planar_draw(gl_planar_t *p, gl_planar_tex_t *t,
-      const struct texture_image *ti)
+      const struct texture_image *ti, GLuint target)
 {
    const struct texture_planar *tp = ti->planar;
    bool core   = (p->flags & GL_PLANAR_CORE) != 0;
@@ -1229,6 +1463,12 @@ static bool gl_planar_draw(gl_planar_t *p, gl_planar_tex_t *t,
    coef[6] = interleaved ? 1.0f : 0.0f;
    coef[7] = swap ? 1.0f : 0.0f;
    glBindFramebuffer(GL_FRAMEBUFFER, t->fbo);
+   if (t->target != target)
+   {
+      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+            GL_TEXTURE_2D, target, 0);
+      t->target = target;
+   }
    glViewport(0, 0, (GLsizei)t->w, (GLsizei)t->h);
    glDisable(GL_BLEND);
    glDisable(GL_SCISSOR_TEST);
@@ -1357,6 +1597,7 @@ unsigned gl_planar_load(gl_planar_t *p, const struct texture_image *ti,
    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev_fbo);
    t->tex      = gl_planar_texture(rgba_int, GL_RGBA, t->w, t->h,
          linear ? GL_LINEAR : GL_NEAREST);
+   t->target   = t->tex;
    t->plane[0] = gl_planar_texture(one_int, one, t->w, t->h, GL_NEAREST);
    t->plane[1] = gl_planar_texture(t->interleaved ? two_int : one_int,
          t->interleaved ? two : one, cw, ch, GL_NEAREST);
@@ -1371,7 +1612,7 @@ unsigned gl_planar_load(gl_planar_t *p, const struct texture_image *ti,
    glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);
    glActiveTexture((GLenum)active);
 
-   if (!ok || !t->tex || !gl_planar_draw(p, t, ti))
+   if (!ok || !t->tex || !gl_planar_draw(p, t, ti, t->tex))
    {
       if (t->tex)
          glDeleteTextures(1, &t->tex);
@@ -1383,11 +1624,19 @@ unsigned gl_planar_load(gl_planar_t *p, const struct texture_image *ti,
    return t->tex;
 }
 
-bool gl_planar_update(gl_planar_t *p, unsigned tex,
+bool gl_planar_update_target(gl_planar_t *p, unsigned tex, unsigned target,
       const struct texture_image *ti)
 {
    gl_planar_tex_t *t = gl_planar_find(p, tex);
-   return t && ti && gl_planar_draw(p, t, ti);
+   if (!t || !ti || !target)
+      return false;
+   return gl_planar_draw(p, t, ti, (GLuint)target);
+}
+
+bool gl_planar_update(gl_planar_t *p, unsigned tex,
+      const struct texture_image *ti)
+{
+   return gl_planar_update_target(p, tex, tex, ti);
 }
 
 void gl_planar_forget(gl_planar_t *p, unsigned tex)
