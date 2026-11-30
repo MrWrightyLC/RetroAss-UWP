@@ -463,9 +463,10 @@ enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
 
 /* As submit_pixels, but packed pixels may remain borrowed until release()
  * after QUEUED. Keep the surface and pixel owner alive and prevent writes
- * until then. Lent upload memory, narrowing and planar frames retain
- * the slot-copy path. */
-enum gfx_surface_submit_result gfx_surface_submit_pixels_held(gfx_surface_t *s,
+ * until then. Completion releases the originating @slot. Lent upload
+ * memory and narrowing retain the slot-copy path. Planar frames use the
+ * corresponding held-plane submission. */
+enum gfx_surface_submit_result gfx_surface_submit_pixels_held(gfx_surface_t *s, unsigned slot,
       const void *pixels, bool rgba);
 
 /* The colour space of a planar surface's frames from now on:
@@ -483,8 +484,9 @@ enum gfx_surface_submit_result gfx_surface_submit_planes(gfx_surface_t *s,
 
 /* As submit_planes, but the caller keeps the planes and their owner
  * alive and unchanged until release() after QUEUED. Keep the surface
- * alive as well. CPU conversion uses the surface's owned RGB buffer. */
-enum gfx_surface_submit_result gfx_surface_submit_planes_held(gfx_surface_t *s,
+ * alive as well. Completion releases @slot, which identifies the retained
+ * producer frame. CPU conversion uses the surface's owned RGB buffer. */
+enum gfx_surface_submit_result gfx_surface_submit_planes_held(gfx_surface_t *s, unsigned slot,
       const gfx_surface_planes_t *p, bool rgba);
 
 /* Whether slot @slot may be written now. A slot lent the driver's upload

@@ -311,7 +311,8 @@ static const struct
    char s_8c7495e3[15];
    char s_ad7c73f6[12];
    char s_30acd6fb[12];
-   char s_35dcde4f[22];
+   char s_35dcde4f[29];
+   char s_6c9210bf[11];
    char s_ce7da552[35];
    char s_6b5e88c4[41];
    char s_79fff0ec[46];
@@ -394,6 +395,8 @@ static const struct
    char s_5b51050b[10];
    char s_f6f3a242[17];
    char s_5b522dec[28];
+   char s_9dbeaf7f[26];
+   char s_ccb3397d[23];
    char s_b87e5f63[26];
    char s_6419decb[42];
    char s_4b187f62[39];
@@ -428,6 +431,7 @@ static const struct
    char s_fd67817e[39];
    char s_c689058d[11];
    char s_5b5a1fce[8];
+   char s_75742df7[27];
    char s_c6b512c9[6];
    char s_8e0547d6[24];
    char s_d082b54c[13];
@@ -711,6 +715,7 @@ static const struct
    char s_bfba8cdb[11];
    char s_08e9410c[21];
    char s_d95824aa[26];
+   char s_67dc1b4b[43];
    char s_639f529e[14];
    char s_4927597c[15];
    char s_77b74366[20];
@@ -1303,6 +1308,7 @@ static const struct
    char s_9da5609f[19];
    char s_269e5dff[25];
    char s_25464734[34];
+   char s_efe8c2d3[51];
    char s_c3fc7c56[19];
 #ifdef _3DS
    char s_fcde5521[28];
@@ -1752,6 +1758,7 @@ static const struct
    char s_3dabafc0[19];
    char s_aaccb3e6[9];
    char s_f51dc087[31];
+   char s_f80f9c54[30];
    char s_20d15d46[64];
    char s_7a24b32c[49];
    char s_2010df6a[16];
@@ -1788,10 +1795,17 @@ static const struct
    char s_2324cc29[17];
    char s_0d299e52[13];
    char s_92830f70[15];
+   char s_5502abed[14];
    char s_9ecf53d5[52];
    char s_b67675ad[14];
    char s_3361e11d[68];
    char s_9b3ca94b[62];
+   char s_2e4c5291[11];
+   char s_34b33bd8[31];
+   char s_9152eee4[87];
+   char s_fd49f5cf[18];
+   char s_08f750cb[26];
+   char s_d043f4c7[54];
    char s_6d025795[6];
    char s_3181d160[15];
    char s_9433fa60[15];
@@ -1802,6 +1816,14 @@ static const struct
    char s_4c11d465[20];
    char s_50a04cd9[20];
    char s_b893853f[7];
+   char s_4b45cce1[68];
+   char s_acb72279[35];
+   char s_c8fda88b[66];
+   char s_03228e63[33];
+   char s_59aa1662[36];
+   char s_4ace5c07[96];
+   char s_d257935f[36];
+   char s_ca344a5e[40];
    char s_11121f30[19];
    char s_01badaa0[25];
    char s_6127cc52[30];
@@ -1813,10 +1835,13 @@ static const struct
    char s_5dff78c4[50];
    char s_0d7321f6[9];
    char s_da05709b[12];
+   char s_6f9005a9[16];
    char s_9cfaa012[20];
    char s_39b2f935[22];
+   char s_37925bb8[7];
    char s_f585917a[28];
    char s_2942bc3c[67];
+   char s_379423a6[6];
    char s_3794f2cd[8];
    char s_0a3c5b6b[69];
    char s_c46fdd49[45];
@@ -1901,6 +1926,10 @@ static const struct
    char s_e5d4f181[14];
    char s_7217fd0f[14];
    char s_abfa790d[37];
+   char s_3a1630fb[11];
+   char s_cba16c03[19];
+   char s_cba1ac81[26];
+   char s_96fba728[19];
    char s_6d0b3292[5];
    char s_08785e85[20];
    char s_3313a0d7[5];
@@ -1910,7 +1939,21 @@ static const struct
    char s_ea5b5020[7];
    char s_4707850d[17];
    char s_cbddcf50[18];
+   char s_c3f5a23a[43];
    char s_fc5ea9dc[9];
+   char s_0c328c48[42];
+   char s_b721a87b[34];
+   char s_046a7b75[58];
+   char s_5cfb6d7e[6];
+   char s_5d4eaaf8[13];
+   char s_eba55221[19];
+   char s_6998d87c[29];
+   char s_432e1ea9[32];
+   char s_042a2b60[17];
+   char s_f15876c3[45];
+   char s_c65fb536[32];
+   char s_a9f7cb6f[28];
+   char s_638bb6f6[53];
    char s_9abb40fc[24];
    char s_a9dc9f21[106];
    char s_6c786a36[37];
@@ -1918,6 +1961,7 @@ static const struct
    char s_25486b43[12];
    char s_37708c23[7];
    char s_78b36202[8];
+   char s_3b062f2a[12];
    char s_6d0ef3f1[9];
    char s_eb9ccf03[10];
    char s_a85eb9f5[30];
@@ -2768,6 +2812,7 @@ static const struct
    char s_d59de774[30];
    char s_75c24fec[18];
    char s_697c4a13[21];
+   char s_b7331e1b[29];
    char s_2cb6ab5c[24];
    char s_552163d9[37];
    char s_c5055b7f[29];
@@ -2822,6 +2867,7 @@ static const struct
    char s_3bbc8b05[34];
    char s_0a06ed6d[41];
    char s_e595f6df[32];
+   char s_bf017624[11];
    char s_2a5f7cd7[34];
    char s_f90edcc2[66];
    char s_ad14307a[14];
@@ -2849,12 +2895,16 @@ static const struct
 #endif
    char s_84c46931[32];
    char s_ebf10493[16];
+   char s_d2c13dc3[40];
    char s_d15bd14f[31];
    char s_79ea50ef[43];
    char s_a64b3a0b[26];
    char s_83e8dc72[26];
    char s_7cf985f0[38];
    char s_cfc4e36b[16];
+   char s_968f118c[29];
+   char s_26b7ebed[38];
+   char s_df4bbfb5[21];
    char s_0f5266ce[20];
    char s_a458159a[17];
    char s_ea2674d3[43];
@@ -3001,7 +3051,7 @@ static const struct
    char s_95821d83[31];
    char s_bdeebb68[35];
    char s_84b03e36_0[500];
-   char s_84b03e36_1[96];
+   char s_84b03e36_1[89];
    char s_f9005edc[206];
    char s_6ade80dd[45];
    char s_ec7aa7a0[487];
@@ -3015,7 +3065,9 @@ static const struct
    char s_3c3598a9[42];
    char s_3bac47bd_0[500];
    char s_3bac47bd_1[32];
-   char s_90e7db40[492];
+   char s_2c4ea7ed[39];
+   char s_90e7db40_0[500];
+   char s_90e7db40_1[40];
    char s_b07cd572_0[500];
    char s_b07cd572_1[65];
    char s_1b3f0b9a[462];
@@ -3081,6 +3133,7 @@ static const struct
    char s_9813eaa4[46];
    char s_be30941b[48];
    char s_0d18752c[56];
+   char s_7e200965[295];
    char s_0339e08c[78];
    char s_11a7b0a0[159];
    char s_f6e584ef[108];
@@ -3235,7 +3288,8 @@ static const struct
    char s_d11127dc[119];
    char s_7b51019e[63];
    char s_ebf9affa[78];
-   char s_f743a358[125];
+   char s_f743a358[239];
+   char s_50c3fdb9[87];
    char s_aa6534cc[30];
    char s_51d334ea[38];
    char s_95de8c94[36];
@@ -3597,6 +3651,7 @@ static const struct
    char s_b3c6310f[89];
    char s_b1305e15[92];
    char s_2b2a7762[92];
+   char s_b252f8c1[339];
    char s_091ac904[177];
 #ifdef _3DS
    char s_02c2854f[44];
@@ -3899,6 +3954,7 @@ static const struct
    char s_49a0a568[129];
    char s_e75f4bb2[185];
    char s_00a68235[176];
+   char s_08cf8182[259];
    char s_e33b9334[110];
    char s_7ff41c9a[190];
    char s_fb6c33d8[67];
@@ -4308,7 +4364,7 @@ static const struct
    char s_cfa51e8c_0[500];
    char s_cfa51e8c_1[18];
    char s_b62c2f7e[364];
-   char s_456fcbc9[361];
+   char s_456fcbc9[484];
    char s_ba8ff8ce[392];
    char s_82fab47a[30];
    char s_72e21512[263];
@@ -4430,6 +4486,7 @@ static const struct
    char s_e65dcca2[251];
    char s_b0e2d55a[88];
    char s_7acad9c1[83];
+   char s_33d41589[86];
    char s_3c679f0a[334];
    char s_5b059407[178];
    char s_d4b64f2d_0[500];
@@ -4438,7 +4495,8 @@ static const struct
    char s_5d342d82[324];
    char s_bd0312ce[84];
    char s_3ba8b64d[209];
-   char s_d62ed5dc[396];
+   char s_d62ed5dc_0[500];
+   char s_d62ed5dc_1[4];
    char s_2e69508b[399];
    char s_7e96b5ce[41];
    char s_1c796a6e_0[500];
@@ -4455,6 +4513,7 @@ static const struct
    char s_f7776b9b_0[500];
    char s_f7776b9b_1[134];
    char s_81163acd[451];
+   char s_7ebe0d52[38];
    char s_ecc9b2c5[392];
    char s_c2314d30[267];
 #if defined(RARCH_MOBILE)
@@ -4488,11 +4547,15 @@ static const struct
 #endif
    char s_3c13e61f[129];
    char s_d96182c1[36];
+   char s_6e4181b1[290];
    char s_d740017d[76];
-   char s_675acf1d[150];
+   char s_675acf1d[250];
    char s_93bbb839[120];
    char s_4d0b4ce0[123];
    char s_f99a7d5e[257];
+   char s_e09a0ffa[148];
+   char s_e674831b[272];
+   char s_e51b2923[129];
    char s_f83a493c[57];
    char s_ac90aac1[156];
    char s_ac90aac2[142];
@@ -4741,6 +4804,7 @@ static const struct
    char s_42cf10ff[68];
    char s_db16e78f[35];
    char s_d28086c9[41];
+   char s_8206cbcf[57];
    char s_eeabb721[16];
    char s_056d83e9[28];
    char s_c8991447[25];
@@ -5874,7 +5938,8 @@ static const struct
    "St\303\241t: Stoptha",
    "Sioncr\303\263n\303\272",
    "Sioncr\303\263n\303\272",
-   "P\303\255bl\303\255ne Sn\303\241ithithe",
+   "P\303\255bl\303\255ne Fuaime Sn\303\241ithithe",
+   "Sn\303\241ithi\303\272",
    "Ardaigh Tosa\303\255ocht Sn\303\241ithe Fuaime",
    "Athruithe Luais a Chaomhna\303\255onn an Airde",
    "Scagaire Pas-\303\215seal at\303\241 Nasctha leis an Luas",
@@ -5959,6 +6024,8 @@ static const struct
    "Cur s\303\255os",
    "Sonra\303\255 Aicearra",
    "Comhad Aicearra (Ionadaigh)",
+   "Aicearra\303\255 \303\215osl\303\263d\303\241ilte",
+   "Aicearra\303\255 \303\232s\303\241ideora",
    "Comhad Aicearra (Iarn\303\263g)",
    "Luchtaigh Comhad Aicearra (Athshol\303\241thar)",
    "Luchtaigh Comhad Aicearra (Iarchl\303\241ir)",
@@ -5993,6 +6060,7 @@ static const struct
    "Tosaigh n\303\263 Atosaigh Cuardach Aicearra",
    "Cumasaithe",
    "Cine\303\241l",
+   "Comhaid Chleas \303\232s\303\241ideora",
    "Luach",
    "D\303\272shl\303\241in Ghn\303\255omhacha",
    "Beagnach Ann",
@@ -6278,6 +6346,7 @@ static const struct
    "Leagan: %s",
    "Luchtaigh Diosca Nua",
    "Inn\303\251acs an Diosca Reatha",
+   "Lean ar aghaidh chun Diosca a Chur Isteach",
    "Rial\303\272 Diosca",
    "D\303\255birt Diosca",
    "Cuir Diosca isteach",
@@ -6876,6 +6945,7 @@ static const struct
    "Pr\303\255omh-Roghchl\303\241r",
    "Roghchl\303\241r Seinmliosta\303\255",
    "Ceadaigh Filleadh \303\263 Chluais\303\255n\303\255",
+   "Cuir an Diosca Roghnaithe isteach go Uathoibr\303\255och",
    "Doil\303\251iri\303\272 C\303\272lra",
 #ifdef _3DS
    "Dealramh Bunsc\303\241ile\303\241in 3DS",
@@ -7330,6 +7400,7 @@ static const struct
    "Comhaireamh Imirt:",
    "Am rith:",
    "Am Rith Fo-lip\303\251ad Seinmliosta",
+   "Mionsamhla \303\263 R\303\251igi\303\272in Eile",
    "\303\232s\303\241id Ainmneacha Comhad le haghaidh Meaitse\303\241la Mionsamhlacha",
    "S\303\241bh\303\241il Seinmliosta\303\255 Ag \303\232s\303\241id Seanfhorm\303\241id",
    "Seinn Athsheinm",
@@ -7367,10 +7438,18 @@ static const struct
    "Gach Seinmliosta",
    "Cuir isteach",
    "Comhlach Cro\303\255",
+   "R\303\251amhshocr\303\272",
    "Roghnaigh seinmliosta amh\303\241in ar dt\303\272s le do thoil.",
    "&Roghnaigh...",
    "An bhfuil t\303\272 cinnte gur mian leat an seinmliosta \"%1\" a scriosadh?",
    "An bhfuil t\303\272 cinnte gur mian leat an mh\303\255r \"%1\" a scriosadh?",
+   "Anal\303\263gach",
+   "Br\303\272igh cnaipe ar an rialt\303\263ir",
+   "Clice\303\241il, ansin br\303\272igh an cnaipe ar an rialt\303\263ir a shol\303\241thra\303\255o"
+   "nn an t-ionchur seo.",
+   "%s ar an bport %u",
+   "Gan rialt\303\263ir ar phort %u",
+   "N\303\255l aon ionchuir le map\303\241il don chine\303\241l feiste seo.",
    "Cro\303\255",
    "Eolas Cro\303\255the",
    "Roghanna Cro\303\255",
@@ -7381,6 +7460,15 @@ static const struct
    "Sc\303\241thad\303\263ir reatha",
    "T\303\251ama Saincheaptha",
    "Scrios",
+   "An bhfuil t\303\272 cinnte gur mian leat an c\303\272ltaca seo a scriosadh?\n\n%1",
+   "Scriosadh an c\303\272ltaca go rath\303\272il.",
+   "An bhfuil t\303\272 cinnte gur mian leat an comhad seo a scriosadh?\n\n%1",
+   "Scriosadh an comhad go rath\303\272il.",
+   "Theip ar an gcomhad a scriosadh:\n%1",
+   "An bhfuil t\303\272 cinnte gur mian leat an fillte\303\241n seo agus a bhfuil ann go l\303\251ir"
+   " a scriosadh?\n\n%1",
+   "Scriosadh an fillte\303\241n go rath\303\272il.",
+   "Theip ar an bhfillte\303\241n a scriosadh:\n%1",
    "Scrios Seinmliosta",
    "N\303\241 taispe\303\241in seo ar\303\255s",
    "\303\215osl\303\263d\303\241il Gach Mionsamhail",
@@ -7392,10 +7480,13 @@ static const struct
    "Cuir isteach ainm an seinmliosta nua le do thoil:",
    "Earr\303\241id",
    "<iomad\303\272il>",
+   "D\303\241ta Athraithe",
    "N\303\255l an comhad ann.",
    "T\303\241 an comhad folamh.",
+   "Conair",
    "T\303\241 an cos\303\241n comhaid b\303\241n.",
    "N\303\255orbh fh\303\251idir an comhad a oscailt le haghaidh l\303\251itheoireachta.",
+   "M\303\251id",
    "Cine\303\241l",
    "N\303\255orbh fh\303\251idir an comhad a oscailt le haghaidh scr\303\255bhneoireachta.",
    "(a \303\272s\303\241idtear chun mionsamhlacha a aimsi\303\272)",
@@ -7490,6 +7581,10 @@ static const struct
    "Cuir Pas leis",
    "Glan Gach Pas",
    "N\303\255 th\303\251ann aon sc\303\241th\303\263ir tharainn.",
+   "Aicearra\303\255",
+   "Cuir le Aicearra\303\255",
+   "Bior\303\241in chuig Aicearra\303\255",
+   "Bain \303\263 Aicearra\303\255",
    "Stad",
    "Brabhs\303\241la\303\255 Comhad",
    "Barr",
@@ -7499,7 +7594,21 @@ static const struct
    "L\303\263g\303\263",
    "Seat sc\303\241ile\303\241in",
    "Sc\303\241ile\303\241n Teidil",
+   "Theip ar an iarratas ar an liosta \303\241bhair.",
    "Cro\303\255the",
+   "N\303\255orbh fh\303\251idir an cro\303\255liosta a fh\303\241il.",
+   "Theip ar th\303\272s\303\272 an liosta cro\303\255.",
+   "Theip ar th\303\272s a chur le h\303\255osl\303\263d\303\241il an phr\303\255omhliosta.",
+   "D\303\241ta",
+   "\303\215osl\303\263d\303\241il",
+   "\303\215osl\303\263d\303\241ilte: %1",
+   "Theip ar an \303\255osl\303\263d\303\241il: %1",
+   "Theip ar th\303\272s an \303\255osl\303\263d\303\241la.",
+   "Ainm an Chomhaid",
+   "N\303\255l URL s\303\263cmhainn\303\255 an buildbot cumraithe.",
+   "N\303\255l aon iontr\303\241lacha ar f\303\241il.",
+   "N\303\255l aon chomhaid ar f\303\241il.",
+   "Theip ar an iarratas ar liosta chomhaid an ch\303\263rais.",
    "Theip ar an nuashonr\303\272.",
    "Nuashonra\303\255odh RetroArch go rath\303\272il. Atosaigh an feidhmchl\303\241r le go dtiocfaid"
    "h na hathruithe i bhfeidhm.",
@@ -7508,6 +7617,7 @@ static const struct
    "Deilbh\303\255n\303\255",
    "Liosta",
    "Rabhadh",
+   "Cad \303\251 seo?",
    "Z\303\272m\303\241il",
    "S\303\241ruithe",
    "Taispe\303\241in 'Cuir le Cean\303\241in'",
@@ -8367,6 +8477,7 @@ static const struct
    "Taifeach Ionchuir Insamhailte",
    "Airde Shamhlaithe",
    "Leithead Insamhailte",
+   "\303\232s\303\241id Taifeach Insamhailte",
    "Fo-fhr\303\241ma\303\255 Sc\303\241th\303\263ra",
    "Comhth\303\251acs Comhroinnte Crua-earra\303\255",
    "Scipe\303\241il Fr\303\241ma\303\255 D\303\272blacha",
@@ -8421,6 +8532,7 @@ static const struct
    "Luas Taispe\303\241na F\303\255se Sn\303\241ithithe",
    "Rial\303\241il Taispe\303\241na ar Imeachta\303\255 VBlank",
    "Athr\303\241 Fr\303\241ma F\303\255se Sn\303\241ithithe",
+   "Sn\303\241ithi\303\272",
    "Ardaigh Tosa\303\255ocht Sn\303\241ithe F\303\255se",
    "Bain \303\272s\303\241id as Maol\303\241in Arg\303\263int\303\255 Miotail (Atos\303\272 ag teast"
    "\303\241il)",
@@ -8449,12 +8561,16 @@ static const struct
 #endif
    "M\303\263d L\303\241nsc\303\241ile\303\241in Fuinneoige",
    "M\303\263d Fuinneoige",
+   "R\303\251iteach sealadach do VRR i bhfuinneog",
    "Fuinneoga Sc\303\241ile\303\241in ar Leith",
    "Sc\303\241ile\303\241in Cluiche ar Thaispe\303\241ntais Eile",
    "Airde Uasta na Fuinneoige",
    "Uasleithead na Fuinneoige",
    "\303\232s\303\241id M\303\251id Fuinneoige Saincheaptha",
    "Taispe\303\241int: %s",
+   "C\303\263imheas Gn\303\251 na Fuinneoige",
+   "Feistigh an Fhuinneog don Taispe\303\241int",
+   "Imill an Fhuinneoige",
    "Airde na Fuinneoige",
    "Pr\303\255omhfhuinneog",
    "Frith\303\241ireamh Cothrom\303\241nach an Sc\303\241ile\303\241in",
@@ -8686,16 +8802,16 @@ static const struct
    "teiri\303\263.",
    "R\303\241ta samplach aschuir fuaime.",
    "Athraigh socruithe aschuir fuaime.",
-   "Coinnigh scuaine an Ph\303\255bl\303\255ne Shn\303\241ithithe de r\303\251ir mar a choinn\303"
-   "\255onn an cos\303\241n fr\303\241ma-shioncr\303\263nach, le haghaidh an mhoill is \303\255sle: "
-   "coinn\303\255onn rial\303\272 r\303\241ta leath den Mhoill Fuaime scuaine seachas beagnach an io"
-   "ml\303\241n de agus fr\303\241ma amh\303\241in ar a bharr. Le Sioncr\303\263n\303\272 ar si\303"
-   "\272l agus luas fuaime ag an gcro\303\255l\303\241r, amhail le Sioncr\303\263n\303\272 Ingearach"
-   " m\303\272chta, coinn\303\255tear an cro\303\255l\303\241r san \303\241it a choinneodh scr\303"
-   "\255obh fr\303\241ma-shioncr\303\263nach \303\251 seachas ag scuaine l\303\241n. Le Sioncr\303"
-   "\263n\303\272 m\303\272chta, n\303\255 choinn\303\255onn a",
-   "n scuaine luach breise de Mhoill Fuaime mar mhaol\303\241n i gcoinne fr\303\241ma\303\255 d\303"
-   "\251anacha a thuilleadh.",
+   "Coinnigh scuaine an Threaded Audio Pipeline leis an m\303\251id at\303\241 sa chonair fr\303\241"
+   "ma-shioncr\303\263nach, le haghaidh an mhoill is \303\255sle: coinn\303\255onn rial\303\272 r"
+   "\303\241ta leath den Mhoill Fuaime scuaine seachas beagnach an ioml\303\241n de agus fr\303\241m"
+   "a amh\303\241in ar a bharr. Le Sioncr\303\263n\303\272 ar si\303\272l agus luas fuaime ag an gcr"
+   "o\303\255l\303\241r, amhail le Sioncr\303\263n\303\272 Ingearach m\303\272chta, coinn\303\255tea"
+   "r an cro\303\255l\303\241r san \303\241it a choinneodh scr\303\255obh fr\303\241ma-shioncr\303"
+   "\263nach \303\251 seachas ag scuaine l\303\241n. Le Sioncr\303\263n\303\272 m\303\272chta, n\303"
+   "\255 choinn\303\255onn an scuai",
+   "ne luach breise de Mhoill Fuaime mar mhaol\303\241n i gcoinne fr\303\241ma\303\255 d\303\251anac"
+   "ha a thuilleadh.",
    "Cabhra\303\255onn s\303\251 le lochtanna san am a mhaol\303\272 agus fuaim agus f\303\255se\303"
    "\241n \303\241 sioncr\303\263n\303\272. B\303\255odh a fhios agat, mura bhfuil s\303\251 sin ar "
    "f\303\241il, go bhfuil s\303\251 beagnach dodh\303\251anta sioncr\303\263n\303\272 ceart a bhain"
@@ -8738,14 +8854,16 @@ static const struct
    " fuaime nach bhfuil in ann an gl\303\251as a mh\303\272scailt ag \303\272s\303\241id na conaire "
    "at\303\241 ",
    "sioncronaithe leis an bhfr\303\241ma.",
+   "Athraigh socruithe sn\303\241ithithe fuaime.",
    "Iarr ar an gc\303\263ras oibri\303\272ch\303\241in an sn\303\241ithe fuaime a sceideal\303\272 r"
-   "oimh an gcuid eile den tosaigh, ionas go mbeidh fr\303\241ma gn\303\263thach n\303\255os l\303"
-   "\272 seans ann go gcuirfidh s\303\251 isteach ar an ngl\303\251as fuaime. Ligeann s\303\251 don "
-   "Mhoill Fuaime dul n\303\255os \303\255sle ar ch\303\263rais a dheona\303\255onn \303\251; coinn"
-   "\303\255onn c\303\263ras a dhi\303\272lta\303\255onn an tosa\303\255ocht r\303\251amhshocraithe "
-   "agus n\303\255 athra\303\255onn aon rud eile. Baineann s\303\251 seo leis an sn\303\241ithe fuai"
-   "me a ritheann an P\303\255bl\303\255ne Sn\303\241ithithe agus na glaonna ais fuaime l\303\241rna"
-   "cha air.",
+   "oimh an gcuid eile den chomh\303\251adan tosaigh; ar an gcaoi sin, is l\303\272 an seans go gcui"
+   "rfidh fr\303\241ma gn\303\263thach isteach ar shol\303\241thar sonra\303\255 don fheiste fuaime."
+   " Ligeann s\303\251 don Mhoill Fuaime dul n\303\255os \303\255sle ar ch\303\263rais a dheona\303"
+   "\255onn \303\251; mura gceada\303\255onn an c\303\263ras \303\251, fanann an tosa\303\255ocht r"
+   "\303\251amhshocraithe i bhfeidhm agus n\303\255 athra\303\255onn aon rud eile. Baineann s\303"
+   "\251 seo leis an sn\303\241ithe fuaime a ritheann an P\303\255bl\303\255ne Fuaime Sn\303\241ithi"
+   "the agu",
+   "s na glaonna siar fuaime l\303\241rnacha air.",
    "Coinnigh an ph\303\241irc le linn gluaiseachta mall agus luasghluaiseachta. Taca\303\255onn s"
    "\303\251 le hathsheinm sn\303\241ithithe agus sioncr\303\263nach fr\303\241ma, lena n-\303\241ir"
    "\303\255tear fuaim ilchain\303\251il chaibidlithe. Cuireann s\303\251 costas pr\303\263ise\303"
@@ -8857,6 +8975,10 @@ static const struct
    "Br\303\272igh Cl\303\251 n\303\263 Deas chun an luach a athr\303\272.",
    "Scanadh cuimhne chun aicearra\303\255 nua a chruth\303\272.",
    "Br\303\272igh Cl\303\251 n\303\263 Deas chun m\303\251id an ghiot\303\241in a athr\303\272.",
+   "Do chuid comhad aicearra f\303\251in, chomh maith le cinn at\303\241 curtha in eagar agat. D\303"
+   "\251antar cuardach anseo ar dt\303\272s le haghaidh aicearra\303\255 a bhaineann le cluich\303"
+   "\255 ar leith, agus s\303\241bhailtear cinn nua anseo freisin. Socraigh \303\251 chuig an bhfill"
+   "te\303\241n Comhaid Aicearra chun fillte\303\241n amh\303\241in a \303\272s\303\241id.",
    "Socraigh c\303\272inne/imeall an sc\303\241ile\303\241in as a dtaispe\303\241nfar f\303\263gra"
    "\303\255 \303\251achta\303\255.",
    "Socraigh an bhfuil f\303\263gra\303\255 \303\251achta\303\255 ail\303\255nithe le cine\303\241la"
@@ -9152,9 +9274,12 @@ static const struct
    "F\303\251ach ar fhaisn\303\251is faoi dhiosca\303\255 me\303\241n at\303\241 curtha isteach.",
    "Roghnaigh diosca nua \303\263n gc\303\263ras comhad agus cuir leis an liosta inn\303\251acs \303"
    "\251.",
-   "Roghnaigh an diosca reatha \303\263n liosta d\342\200\231\303\255omh\303\241nna at\303\241 ar f"
-   "\303\241il. Is f\303\251idir an tr\303\241idire diosca f\303\255or\303\272il fanacht d\303\272nt"
-   "a.",
+   "Roghnaigh diosca \303\263 na h\303\255omh\303\241nna at\303\241 ar f\303\241il. Agus an tr\303"
+   "\241idire oscailte, cuir isteach \303\251 tar \303\251is duit \303\251 a roghn\303\272. M\303"
+   "\241 t\303\241 an ghn\303\251 'Cuir an Diosca Roghnaithe isteach go Uathoibr\303\255och' d\303"
+   "\255chumasaithe, bain an diosca amach ar dt\303\272s.",
+   "Lean ar aghaidh leis an \303\241bhar chun an t-athr\303\272 diosca uathoibr\303\255och a chur i "
+   "gcr\303\255ch.",
    "Bainist\303\255ocht \303\255omh\303\241 diosca.",
    "Oscail an tr\303\241idire diosca f\303\255or\303\272il.",
    "D\303\272n an tr\303\241idire diosca f\303\255or\303\272il.",
@@ -9962,6 +10087,11 @@ static const struct
    "h socraithe i bhfr\303\241ma\303\255.",
    "Fill ar an bPr\303\255omh-Roghchl\303\241r \303\263 na cluais\303\255n\303\255/an barra taobh nu"
    "air a bhr\303\272nn t\303\272 Ar Ais.",
+   "M\303\241 roghna\303\255tear diosca eile agus an tr\303\241idire d\303\272nta, d\303\251anfar an"
+   " diosca at\303\241 ann a dh\303\255shealbh\303\272 agus an diosca nua a chur isteach go huathoib"
+   "r\303\255och. M\303\241 t\303\241 an ghn\303\251 seo d\303\255chumasaithe, d\303\251an an diosca"
+   " a dh\303\255shealbh\303\272 sula roghna\303\255onn t\303\272 ceann eile. M\303\241 roghna\303"
+   "\255tear diosca agus an tr\303\241idire ar oscailt, cuirtear isteach de l\303\241imh \303\251.",
    "D\303\251an an roghchl\303\241r taobh thiar de bhosca\303\255 teachtaireachta\303\255 agus den m"
    "h\303\251archl\303\241r ar an sc\303\241ile\303\241n doil\303\251ir, sa ch\303\241s gur f\303"
    "\251idir leis an tiom\303\241na\303\255 f\303\255se \303\251 sin a dh\303\251anamh.",
@@ -10606,6 +10736,10 @@ static const struct
    "Roghnaigh an cine\303\241l taifid loga ama rite le taispe\303\241int ar fholip\303\251id seinmli"
    "osta. N\303\255 m\303\263r an loga ama rite comhfhreagrach a chumas\303\272 tr\303\255d an roghc"
    "hl\303\241r roghanna 'Coigilt'.",
+   "Taispe\303\241in mionsamhail r\303\251igi\303\272in eile nuair nach bhfuil aon cheann i r\303"
+   "\251igi\303\272n an chluiche f\303\251in. Nuair a bh\303\255onn s\303\251 m\303\272chta, n\303"
+   "\255 thaispe\303\241nann cluiche ach a r\303\251igi\303\272n f\303\251in, an Domhan n\303\263 mi"
+   "onsamhail gan chlib (\303\272s\303\241ideann t\303\255r Eorpach an Eoraip freisin).",
    "Nuair a bheidh s\303\251 cumasaithe, aimseofar mionsamhlacha de r\303\251ir ainm comhaid an iont"
    "r\303\241la, seachas a lip\303\251id.",
    "Scr\303\255obh seinmliosta\303\255 ag baint \303\272s\303\241ide as form\303\241id t\303\251acs "
@@ -11391,12 +11525,13 @@ static const struct
    "\303\251idir \303\251 seo a shocr\303\272 go dt\303\255 na nits is airde de do thaispe\303\241nt"
    "as agus gile do thaispe\303\241ntais a \303\255sli\303\272 go dt\303\255 go mbeidh cuma cheart a"
    "ir.",
-   "Cumasaigh l\303\255nte scanadh HDR. Is iad na l\303\255nte scanadh an phr\303\255omhch\303\272is"
-   " le h\303\272s\303\241id HDR i RetroArch mar go m\303\272chann cur i bhfeidhm cruinn l\303\255ne"
-   " scanadh an chuid is m\303\263 den sc\303\241ile\303\241n agus go n-aisghabhann HDR cuid den ghi"
-   "le caillte sin. M\303\241s g\303\241 duit n\303\255os m\303\263 smachta ar do l\303\255nte scana"
-   "dh, f\303\251ach ar sc\303\241thaitheoir\303\255 saincheaptha a shol\303\241thra\303\255onn Retr"
-   "oArch.",
+   "Cumasaigh l\303\255nte scanadh HDR. Is iad l\303\255nte scanadh an phr\303\255omhch\303\272is le"
+   " HDR a \303\272s\303\241id i RetroArch; m\303\241 chuirtear l\303\255nte scanadh i bhfeidhm go c"
+   "ruinn, m\303\272chtar an chuid is m\303\263 den sc\303\241ile\303\241n, agus cuid\303\255onn HDR"
+   " le cuid den gile a cailleadh a thabhairt ar ais. M\303\241 theasta\303\255onn n\303\255os m\303"
+   "\263 smachta uait ar na l\303\255nte scanadh, bain \303\272s\303\241id as sc\303\241th\303\263ir"
+   "\303\255 saincheaptha at\303\241 ar f\303\241il i RetroArch. N\303\255 tharraing\303\255tear "
+   "\303\251 le haghaidh cluich\303\255 a bhfuil a sc\303\241ile\303\241in tarraingthe mar radhairc.",
    "Cuir in i\303\272l do chomhshuiteoir Wayland c\303\251n raon gile at\303\241 i gceist leis an bh"
    "fr\303\241ma, ionas go nd\303\251anfaidh s\303\251 \303\241bhar HDR a mhap\303\241il bunaithe ar"
    " an m\303\251id at\303\241 sa bhfr\303\241ma f\303\251in seachas ar bhonn toimhde. Nuair a bh"
@@ -11735,6 +11870,8 @@ static const struct
    "\303\251ad phas sc\303\241thaithe.",
    "Cuirtear in i\303\272l don ch\303\251ad phas sc\303\241thaithe c\303\251 chomh leathan is at\303"
    "\241 an \303\255omh\303\241.",
+   "\303\232s\303\241id an taifeach ionchuir insamhalta cumraithe le haghaidh SourceSize an phas seo"
+   ".",
    "RABHADH: D\342\200\231fh\303\251adfadh caochadh tapa a bheith ina ch\303\272is le buanseasmhacht"
    " \303\255omh\303\241 ar roinnt taispe\303\241ntais. \303\232s\303\241id ar do phriacal f\303\251"
    "in // Insamhladh l\303\255ne scanadh rollta bhun\303\272sach thar ilfho-fhr\303\241ma\303\255 tr"
@@ -11775,7 +11912,10 @@ static const struct
    "\303\255omh\303\241 go m\303\263r le 10-giot\303\241n, amhail pr\303\263if\303\255l\303\255 bh"
    "\303\255oma CRT agus maisc ghreille cr\303\263. Titeann s\303\251 ar ais go 8-giot\303\241n mura"
    " dtugann an taispe\303\241ntas n\303\263 an cumad\303\263ir \303\251. D\303\251antar neamhaird d"
-   "e agus HDR cumasaithe, a roghna\303\255onn a fhorm\303\241id f\303\251in.",
+   "e seo nuair a bh\303\255onn HDR casta air, mar roghna\303\255onn HDR a fhorm\303\241id f\303\251"
+   "in. \303\232s\303\241idtear \303\251 i gc\303\263na\303\255 ar thaispe\303\241ntais eile nach bh"
+   "fuil in ann HDR a thaispe\303\241i",
+   "nt.",
    "\303\232s\303\241id eatramh malartaithe saincheaptha le haghaidh VSync. Laghda\303\255onn s\303"
    "\251 r\303\241ta athnuachana an mhonat\303\263ra go h\303\251ifeachtach faoin bhfacht\303\263ir "
    "sonraithe. Socra\303\255onn 'Auto' an facht\303\263ir bunaithe ar an r\303\241ta fr\303\241ma a "
@@ -11852,6 +11992,7 @@ static const struct
    "c\303\241thaithe r\303\241ta athnuachana seasta le linn stad cro\303\255. Baineann s\303\251 seo"
    " nuair is f\303\251idir leis an tiom\303\241na\303\255 f\303\255se fr\303\241ma a athdh\303\251a"
    "namh; n\303\255 chuirtear i bhfeidhm \303\251 le fofhr\303\241ma\303\255 sc\303\241thaithe.",
+   "Athraigh socruithe sn\303\241ithithe f\303\255se.",
    "Iarr ar an gc\303\263ras oibri\303\272ch\303\241in an sn\303\241ithe *Threaded Video* a sceideal"
    "\303\272 chun tosaigh ar ghn\303\241th-shn\303\241itheanna, gan sceideal\303\272 f\303\255or-ama"
    " a \303\272s\303\241id: an aicme *Games* ar Windows, c\303\241il\303\255ocht seirbh\303\255se id"
@@ -11927,11 +12068,16 @@ static const struct
    "\303\241ile\303\241in a \303\272s\303\241id chun cosc \342\200\213\342\200\213a chur ar athr\303"
    "\272 m\303\263d taispe\303\241na.",
    "Athraigh socruithe m\303\263d fuinneoige.",
+   "Cuir tr\303\251dhearcacht \303\255osta i bhfeidhm sa mh\303\263d fuinneoige chun athruithe neamh"
+   "-inmhianaithe ar an r\303\241ta athnuachana, chomh maith le preabadh agus moill agus fuinneoga "
+   "\303\241 dtarraingt, a sheachaint. Athra\303\255onn s\303\251 luachanna picteil\303\255n beag"
+   "\303\241n. N\303\255 bh\303\255onn tionchar ar an m\303\263d l\303\241nsc\303\241ile\303\241in.",
    "Ceadaigh do sc\303\241ile\303\241in th\303\241naisteacha fuinneoga deisce ar leith a \303\272s"
    "\303\241id.",
-   "Lig do sc\303\241ile\303\241in an chluiche agus don roghchl\303\241r \303\272s\303\241id a bhain"
-   "t as taispe\303\241ntais eile. M\303\241 roghna\303\255tear As, fanann gach rud i bhfuinneog amh"
-   "\303\241in.",
+   "Lig do sc\303\241ile\303\241in cluich\303\255 agus don roghchl\303\241r taispe\303\241ntais eile"
+   " a \303\272s\303\241id. Coinn\303\255onn an modh 'M\303\272ch' gach rud i bhfuinneog amh\303\241"
+   "in. Le HDR ar si\303\272l, f\303\251adfaidh Android an dara sc\303\241ile\303\241n a fh\303\241g"
+   "\303\241il n\303\255os laige; ardaigh a ghile chun meaitse\303\241il.",
    "Socraigh uasairde na fuinneoige taispe\303\241na nuair a athra\303\255tear m\303\251id go huatho"
    "ibr\303\255och bunaithe ar 'Sc\303\241la Fuinneoige'.",
    "Socraigh uasleithead na fuinneoige taispe\303\241na nuair a athra\303\255tear m\303\251id go hua"
@@ -11940,6 +12086,15 @@ static const struct
    "s\303\255 sonraithe ag 'Leithead na Fuinneoige' agus 'Airde na Fuinneoige'. Nuair a bh\303\255on"
    "n s\303\251 d\303\255chumasaithe, socr\303\263far m\303\251id na fuinneoige go dinimici\303\272i"
    "l bunaithe ar 'Sc\303\241la Fuinneoige'.",
+   "Socraigh c\303\263imheas gn\303\251 na fuinneoige agus \303\255 \303\241 hoiri\303\272n\303\272 "
+   "don taispe\303\241int. L\303\255onann an rogha 'L\303\241n' an sp\303\241s a fh\303\241gtar ag '"
+   "Imill na Fuinneoige'.",
+   "Socraigh m\303\251id na fuinneoige chomh m\303\263r agus is f\303\251idir a lu\303\255onn ar an "
+   "sc\303\241ile\303\241n, l\303\272ide an 'Imill na Fuinneoige', agus ag clo\303\255 leis an 'C"
+   "\303\263imheas Gn\303\251 na Fuinneoige'. T\303\241 t\303\272s \303\241ite ag an socr\303\272 se"
+   "o thar 'Sc\303\241la na Fuinneoige' agus m\303\251ideanna saincheaptha fuinneoige.",
+   "Socraigh an sp\303\241s a fh\303\241gtar idir an fhuinneog agus gach imeall den taispe\303\241in"
+   "t agus an fhuinneog \303\241 feisti\303\272 ar an taispe\303\241int.",
    "Socraigh an airde saincheaptha don fhuinneog taispe\303\241na.",
    "Cuireann s\303\251 seo iallach ar fhrith\303\241ireamh \303\241irithe a chur i bhfeidhm go cothr"
    "om\303\241nach ar an bhf\303\255se\303\241n. Cuirtear an fhrith\303\241ireamh i bhfeidhm go domh"
@@ -12310,6 +12465,7 @@ static const struct
    "Theip ar scr\303\255obh chuig diosca. Cuireadh deireadh leis an dump\303\241il.",
    "Tr\303\241idire diosca f\303\255or\303\272il d\303\272nta.",
    "Tr\303\241idire diosca f\303\255or\303\272il curtha amach.",
+   "D\303\255bheartaigh an diosca sula roghna\303\255onn t\303\272 ceann eile.",
    "Ag \303\255osl\303\263d\303\241il",
    "Cro\303\255l\303\241r \303\241 \303\255osl\303\263d\303\241il: ",
    "Theip ar an \303\255osl\303\263d\303\241il",
@@ -12930,7 +13086,7 @@ static const struct
  * compiler that pads this struct fails here instead of
  * misindexing at runtime. */
 typedef char msg_hash_ga_blob_check[
-      (sizeof(msg_hash_ga_blob) == (288344u
+      (sizeof(msg_hash_ga_blob) == (292473u
 #ifdef ANDROID
        + 390u
 #endif
@@ -13810,6 +13966,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_SYNC,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_SYNCHRONIZATION_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_THREADED_PIPELINE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_THREADING_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_THREAD_PRIORITY,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_TIME_STRETCH,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_AUDIO_TIME_STRETCH_LOWPASS,
@@ -13892,6 +14049,8 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_DESC,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_DETAILS_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILES_DOWNLOADED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILES_USER,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILE_APPEND,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILE_LOAD,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_FILE_LOAD_APPEND,
@@ -13926,6 +14085,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_START_OR_RESTART,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_STATE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_TYPE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_USER_PATH,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEAT_VALUE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEEVOS_ACTIVE_CHALLENGES_ENTRY,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_CHEEVOS_ALMOST_THERE_ENTRY,
@@ -14209,6 +14369,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISC_INFO_VERSION,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_IMAGE_APPEND,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_INDEX,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_INSERT_PENDING,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_OPTIONS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_TRAY_EJECT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_DISK_TRAY_INSERT,
@@ -14801,6 +14962,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_ADD_CONTENT_ENTRY_DISPLAY_MAIN_TAB,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_ADD_CONTENT_ENTRY_DISPLAY_PLAYLISTS_TAB,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_ALLOW_TABS_BACK,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_AUTO_INSERT_DISK,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_BACKDROP_BLUR,
 #ifdef _3DS
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_MENU_BOTTOM_SETTINGS,
@@ -15250,6 +15412,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_SUBLABEL_PLAY_COUNT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_SUBLABEL_RUNTIME,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_SUBLABEL_RUNTIME_TYPE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_THUMBNAIL_OTHER_REGIONS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_USE_FILENAME,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAYLIST_USE_OLD_FORMAT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_PLAY_REPLAY,
@@ -15286,10 +15449,17 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_ALL_PLAYLISTS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_APPLY,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_ASSOCIATE_CORE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_BIND_DEFAULT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CANNOT_ADD_TO_ALL_PLAYLISTS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CHOOSE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONFIRM_DELETE_PLAYLIST,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONFIRM_DELETE_PLAYLIST_ITEM,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_ANALOG,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_DETECT,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_DETECT_TIP,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_DEVICE_ON_PORT,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_NO_DEVICE_ON_PORT,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CONTROLS_NO_MAPPING,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CORE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CORE_INFO,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CORE_OPTIONS,
@@ -15300,6 +15470,14 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CURRENT_SHADER,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_CUSTOM_THEME,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_BACKUP_CONFIRM,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_BACKUP_DONE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FILE_CONFIRM,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FILE_DONE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FILE_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FOLDER_CONFIRM,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FOLDER_DONE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_FOLDER_FAILED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DELETE_PLAYLIST,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DONT_SHOW_AGAIN,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_DOWNLOAD_ALL_THUMBNAILS,
@@ -15311,10 +15489,13 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_ENTER_NEW_PLAYLIST_NAME,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_ERROR,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FIELD_MULTIPLE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_DATE_MODIFIED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_DOES_NOT_EXIST,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_IS_EMPTY,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_PATH,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_PATH_IS_BLANK,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_READ_OPEN_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_SIZE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_TYPE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FILE_WRITE_OPEN_FAILED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_FOR_THUMBNAILS,
@@ -15398,6 +15579,10 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHADER_ADD_PASS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHADER_CLEAR_ALL_PASSES,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHADER_NO_PASSES,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHORTCUTS,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHORTCUTS_ADD,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHORTCUTS_PIN,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_SHORTCUTS_REMOVE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_STOP,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_TAB_FILE_BROWSER,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_TAB_FILE_BROWSER_TOP,
@@ -15407,7 +15592,21 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_THUMBNAIL_LOGO,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_THUMBNAIL_SCREENSHOT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_THUMBNAIL_TITLE_SCREEN,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_CONTENT_LIST_FAILED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_CORES,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_CORE_LIST_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_CORE_LIST_INIT_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_CORE_LIST_START_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_DATE,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_DOWNLOAD,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_DOWNLOADED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_DOWNLOAD_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_DOWNLOAD_START_FAILED,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_FILE_NAME,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_NO_BUILDBOT_URL,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_NO_ENTRIES,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_NO_FILES,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATER_SYSTEM_FILES_LIST_FAILED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATE_RETROARCH_FAILED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATE_RETROARCH_FINISHED,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_UPDATE_RETROARCH_NIGHTLY,
@@ -15415,6 +15614,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_VIEW_TYPE_ICONS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_VIEW_TYPE_LIST,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_WARNING,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_WHATS_THIS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QT_ZOOM,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QUICK_MENU_OVERRIDE_OPTIONS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_QUICK_MENU_SHOW_ADD_TO_FAVORITES,
@@ -16265,6 +16465,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHADER_SIMULATED_INPUT_RES,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHADER_SIMULATED_INPUT_RES_HEIGHT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHADER_SIMULATED_INPUT_RES_WIDTH,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHADER_SIMULATED_RES_PASS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHADER_SUBFRAMES,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SHARED_CONTEXT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_SKIP_DUPE_FRAMES,
@@ -16319,6 +16520,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_THREADED_DISPLAY_PACING,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_THREADED_PACING_VBLANK,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_THREADED_PRESENT_REPEAT,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_THREADING_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_THREAD_PRIORITY,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_USE_METAL_ARG_BUFFERS,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_VFILTER,
@@ -16346,12 +16548,16 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
 #endif
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOWED_FULLSCREEN,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOWED_MODE_SETTINGS,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOWED_VRR_WORKAROUND,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOWS_ENABLE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOWS_ENABLE_ANDROID,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_AUTO_HEIGHT_MAX,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_AUTO_WIDTH_MAX,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_CUSTOM_SIZE_ENABLE,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_DISPLAY,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_FIT_ASPECT_RATIO_INDEX,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_FIT_DISPLAY,
+   (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_FIT_MARGIN,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_HEIGHT,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_MAIN,
    (msg_hash_id_t)MENU_ENUM_LABEL_VALUE_VIDEO_WINDOW_OFFSET_X,
@@ -16505,6 +16711,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_SYNC,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_SYNCHRONIZATION_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_THREADED_PIPELINE,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_THREADING_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_THREAD_PRIORITY,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_TIME_STRETCH,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_AUDIO_TIME_STRETCH_LOWPASS,
@@ -16570,6 +16777,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEAT_SEARCH_EXACT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEAT_START_OR_CONT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEAT_START_OR_RESTART,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEAT_USER_PATH,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEEVOS_APPEARANCE_ANCHOR,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEEVOS_APPEARANCE_PADDING_AUTO,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_CHEEVOS_APPEARANCE_PADDING_H,
@@ -16725,6 +16933,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISC_INFORMATION,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_IMAGE_APPEND,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_INDEX,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_INSERT_PENDING,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_OPTIONS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_TRAY_EJECT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_DISK_TRAY_INSERT,
@@ -17082,6 +17291,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MEMORY_SHOW,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MEMORY_UPDATE_INTERVAL,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_ALLOW_TABS_BACK,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_AUTO_INSERT_DISK,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_BACKDROP_BLUR,
 #ifdef _3DS
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_MENU_BOTTOM_SETTINGS,
@@ -17382,6 +17592,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_SORT_ALPHABETICAL,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_SUBLABEL_LAST_PLAYED_STYLE,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_SUBLABEL_RUNTIME_TYPE,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_THUMBNAIL_OTHER_REGIONS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_USE_FILENAME,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAYLIST_USE_OLD_FORMAT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_PLAY_REPLAY,
@@ -17909,6 +18120,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHADER_SIMULATED_INPUT_RES,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHADER_SIMULATED_INPUT_RES_HEIGHT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHADER_SIMULATED_INPUT_RES_WIDTH,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHADER_SIMULATED_RES_PASS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHADER_SUBFRAMES,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SHARED_CONTEXT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_SKIP_DUPE_FRAMES,
@@ -17927,6 +18139,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_THREADED_DISPLAY_PACING,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_THREADED_PACING_VBLANK,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_THREADED_PRESENT_REPEAT,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_THREADING_SETTINGS,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_THREAD_PRIORITY,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_USE_METAL_ARG_BUFFERS,
 #if defined(RARCH_MOBILE)
@@ -17960,11 +18173,15 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
 #endif
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOWED_FULLSCREEN,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOWED_MODE_SETTINGS,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOWED_VRR_WORKAROUND,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOWS_ENABLE,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOWS_ENABLE_ANDROID,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_AUTO_HEIGHT_MAX,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_AUTO_WIDTH_MAX,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_CUSTOM_SIZE_ENABLE,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_FIT_ASPECT_RATIO_INDEX,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_FIT_DISPLAY,
+   (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_FIT_MARGIN,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_HEIGHT,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_OFFSET_X,
    (msg_hash_id_t)MENU_ENUM_SUBLABEL_VIDEO_WINDOW_OFFSET_Y,
@@ -18212,6 +18429,7 @@ static const msg_hash_id_t msg_hash_ga_ids[] =
    (msg_hash_id_t)MSG_DISC_DUMP_FAILED_TO_WRITE_TO_DISK,
    (msg_hash_id_t)MSG_DISK_CLOSED,
    (msg_hash_id_t)MSG_DISK_EJECTED,
+   (msg_hash_id_t)MSG_DISK_EJECT_BEFORE_SELECTING,
    (msg_hash_id_t)MSG_DOWNLOADING,
    (msg_hash_id_t)MSG_DOWNLOADING_CORE,
    (msg_hash_id_t)MSG_DOWNLOAD_FAILED,

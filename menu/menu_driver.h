@@ -204,6 +204,8 @@ enum menu_settings_type
    MENU_SETTING_ACTION_CORE_TRUST,
    MENU_SETTING_ACTION_CORE_DELETE,
    MENU_SETTING_ACTION_FAVORITES_DIR, /* "Start Directory" */
+   MENU_SETTING_ACTION_CHEAT_USER_DIR,
+   MENU_SETTING_ACTION_CHEAT_DOWNLOADED_DIR,
    MENU_SETTING_STRING_OPTIONS,
    MENU_SETTING_GROUP,
    MENU_SETTING_SUBGROUP,
@@ -634,12 +636,6 @@ struct menu_state
     * the entry with a label matching 'pending_selection' will
     * be selected automatically */
    char pending_selection[PATH_MAX_LENGTH];
-   /* Filled with current content path when a core calls
-    * RETRO_ENVIRONMENT_SHUTDOWN. Value is required in
-    * generic_menu_entry_action(), and must be cached
-    * since RETRO_ENVIRONMENT_SHUTDOWN will cause
-    * RARCH_PATH_CONTENT to be cleared */
-   char pending_env_shutdown_content_path[PATH_MAX_LENGTH];
    /* Path of a configuration file whose load has been deferred
     * (see MENU_ST_FLAG_PENDING_CONFIG_REPLACE). The actual
     * config_replace() is performed from runloop_check_state(),
@@ -827,6 +823,11 @@ void menu_contentless_cores_flush_runtime(void);
  * for the specified menu list */
 bool menu_driver_search_filter_enabled(const char *label, unsigned type);
 
+/* Returns true if the menu may change the selected disc.
+ * With 'Auto Insert Selected Disc' disabled, the tray must
+ * be open first; a refusal is shown as a notification. */
+bool menu_driver_disk_index_selectable(void);
+
 #if defined(HAVE_CG) || defined(HAVE_GLSL) || defined(HAVE_SLANG) || defined(HAVE_HLSL)
 void menu_driver_set_last_shader_preset_path(const char *path);
 void menu_driver_set_last_shader_pass_path(const char *path);
@@ -850,6 +851,8 @@ bool menu_driver_drop(struct string_list *payload);
 /* As menu_driver_drop(), for the file:// entries of a text/uri-list.
  * Decodes @list in place. */
 bool menu_driver_drop_uri_list(char *list);
+
+bool menu_driver_dismiss_fullscreen(void);
 
 int generic_menu_entry_action(void *userdata, menu_entry_t *entry, size_t i, enum menu_action action);
 

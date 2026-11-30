@@ -836,6 +836,30 @@ static void gl2_draw_cg_effect(gl2_t *gl, const struct gl2_effect *fx,
 #endif
 #endif
 
+#ifdef HAVE_GL_PLANAR
+static bool gl2_media_referenced(void *context, GLuint image);
+#endif
+static GLuint gl2_media_resolve(gl2_t *gl, GLuint texture)
+{
+#ifdef HAVE_GL_PLANAR
+   unsigned width, height;
+   if (gl_planar_pending(&gl->planar, texture, &width, &height))
+   {
+      GLuint destination;
+      if (!gl_planar_prepare_rgb(&gl->planar, texture)) return 0;
+      destination = gl_media_pool_prepare_ex(&gl->media_pool, texture, width, height,
+            gl2_media_referenced, gl, gl->media_pool_capabilities | GL_MEDIA_POOL_MUTABLE_MIPS);
+      if (!destination) return 0;
+#if defined(HAVE_GLSL) || defined(HAVE_CG)
+      if (!gl2_media_shader_preserve(gl->media_shader, destination)) return 0;
+#endif
+      if (!gl_planar_resolve_target(&gl->planar, texture, destination)) return 0;
+      gl_media_pool_publish(gl->media_pool, texture, destination);
+   }
+#endif
+   return gl_media_pool_resolve(gl->media_pool, texture);
+}
+
 static void gfx_display_gl2_draw(gfx_display_ctx_draw_t *draw,
       void *data, unsigned video_dims)
 {
@@ -871,8 +895,17 @@ static void gfx_display_gl2_draw(gfx_display_ctx_draw_t *draw,
 
    glViewport(VIDEO_POS_X(draw->pos), VIDEO_POS_Y(draw->pos),
          VIDEO_SCALE_W(draw->dims), VIDEO_SCALE_H(draw->dims));
+#ifdef HAVE_GL_PLANAR
+   if (!draw->effect && !draw->pipeline_id
+         && coords.vertices == 4 && draw->texture
+         && gl_planar_render(&gl->planar, (unsigned)draw->texture,
+            coords.vertex, coords.tex_coord, coords.color,
+            draw->matrix_data ? (const float*)draw->matrix_data : gl->mvp_no_rot.data))
+      return;
+#endif
+
    glBindTexture(GL_TEXTURE_2D, draw->texture
-         ? gl_media_pool_resolve(gl->media_pool,(GLuint)draw->texture) : gl->white_texture);
+         ? gl2_media_resolve(gl, (GLuint)draw->texture) : gl->white_texture);
 
 #ifdef GL2_EFFECTS
    if (draw->effect)
@@ -1222,7 +1255,7 @@ static bool gfx_display_gl2_mesh_draw(void *data, unsigned video_dims,
 
    /* The whole display, as draw() sets it for a strip at the origin */
    glViewport(0, 0, VIDEO_SCALE_W(video_dims), VIDEO_SCALE_H(video_dims));
-   glBindTexture(GL_TEXTURE_2D, texture ? gl_media_pool_resolve(gl->media_pool,(GLuint)texture) : gl->white_texture);
+   glBindTexture(GL_TEXTURE_2D, texture ? gl2_media_resolve(gl, (GLuint)texture) : gl->white_texture);
    /* Meshes are drawn blended, as every driver draws them */
    blend = glIsEnabled(GL_BLEND);
    glEnable(GL_BLEND);
@@ -3735,7 +3768,7 @@ static void gl2_render_overlay(gl2_t *gl)
 
    for (i = 0; i < gl->overlays; i++)
    {
-      glBindTexture(GL_TEXTURE_2D, gl_media_pool_resolve(gl->media_pool,gl->overlay_tex[i]));
+      glBindTexture(GL_TEXTURE_2D, gl2_media_resolve(gl, gl->overlay_tex[i]));
       glDrawArrays(GL_TRIANGLE_STRIP, 4 * i, 4);
    }
 
@@ -4398,6 +4431,10 @@ static void gl2_set_texture_frame(void *data,
    enum texture_filter_type menu_filter;
    unsigned base_size              = rgb32 ? sizeof(uint32_t) : sizeof(uint16_t);
    gl2_t *gl                       = (gl2_t*)data;
+#ifdef HAVE_GL_FRAME_MEM
+   int fm_slot                     = -1;
+   size_t offset                   = 0;
+#endif
    if (!gl)
       return;
 
@@ -4413,11 +4450,22 @@ static void gl2_set_texture_frame(void *data,
    if (!gl->menu_texture)
       glGenTextures(1, &gl->menu_texture);
 
+#ifdef HAVE_GL_FRAME_MEM
+   fm_slot = gl_frame_mem_bind(gl->frame_mem, frame,
+         (size_t)VIDEO_SCALE_W(dims) * VIDEO_SCALE_H(dims) * base_size,
+         &offset);
+   if (fm_slot >= 0)
+      frame = (const void*)offset;
+#endif
    gl_load_texture_data(gl->menu_texture,
          RARCH_WRAP_EDGE, menu_filter,
          gl2_get_alignment(VIDEO_SCALE_W(dims) * base_size),
          VIDEO_SCALE_W(dims), VIDEO_SCALE_H(dims), frame,
          base_size, false);
+#ifdef HAVE_GL_FRAME_MEM
+   if (fm_slot >= 0)
+      gl_frame_mem_unbind(gl->frame_mem, fm_slot);
+#endif
 
    gl->menu_texture_alpha = alpha;
    glBindTexture(GL_TEXTURE_2D, gl->texture[gl->tex_index]);
@@ -10148,7 +10196,7 @@ static void gl2_texture_load(gl2_t *gl, const struct texture_image *ti,
    {
 #ifdef HAVE_GL_PLANAR
       if (gl)
-         *id = gl_planar_load(&gl->planar, ti,
+         *id = gl_planar_load_deferred(&gl->planar, ti,
                filter_type != TEXTURE_FILTER_NEAREST
                && filter_type != TEXTURE_FILTER_MIPMAP_NEAREST,
                (gl->flags & GL2_FLAG_CORE_CONTEXT_IN_USE) != 0);
@@ -10332,6 +10380,16 @@ static enum video_texture_update gl2_update_texture_internal(gl2_t *gl,
 #ifdef HAVE_GL_TEXTURE_LEND
    int lent           = -1;
 #endif
+#ifdef HAVE_GL_PLANAR
+   if (gl && ti->planar && gl_planar_update_deferred(&gl->planar, (unsigned)id, ti))
+   {
+      gl2_media_texture_changed(gl, id, true);
+      return VIDEO_TEXTURE_UPDATE_DONE;
+   }
+   if (gl && !gl2_media_resolve(gl, (GLuint)id))
+      return VIDEO_TEXTURE_UPDATE_REFUSED;
+#endif
+
    if (gl)
    {
       destination=gl_media_pool_prepare_ex(&gl->media_pool,(GLuint)id,ti->width,ti->height,
@@ -10522,6 +10580,16 @@ static bool gl2_frame_mem_lend_fb(gl2_t *gl, struct retro_framebuffer *fb)
       ? RETRO_PIXEL_FORMAT_XRGB8888 : RETRO_PIXEL_FORMAT_RGB565));
    fb->memory_flags = 0;
    return true;
+}
+
+/* Menu uploads read their own pixel format, independently of the core.
+ * The wrapper retires these persistent mappings through the upload fence. */
+static void *gl2_menu_mem_alloc(void *data, size_t size, uintptr_t *id)
+{
+   gl2_t *gl = (gl2_t*)data;
+   if (!gl)
+      return NULL;
+   return gl_frame_mem_alloc(&gl->frame_mem, size, id);
 }
 
 static bool gl2_frame_mem_ready(void *data, uintptr_t id)
@@ -10979,7 +11047,11 @@ static const video_poke_interface_t gl2_poke_interface = {
    NULL, /* import_movie_frame */
 #endif
    NULL, /* get_menu_framebuffer */
+#ifdef HAVE_GL_FRAME_MEM
+   gl2_menu_mem_alloc,
+#else
    NULL, /* menu_mem_alloc */
+#endif
    0,    /* menu_mem_pitch_align */
    false, /* texture_lend_per_write */
    NULL, /* driver_pacing_set */
@@ -11260,9 +11332,27 @@ static bool gfx_display_gl2_media_shader_draw(void *data, uintptr_t image,
    (void)video_dims;
    if (hdr) hdr_viewer_colour_rows(rows, true, gl->scrgb.menu_nits,
          gl->scrgb.expand_gamut);
-   return gl && (gl->flags & GL2_FLAG_HAVE_FBO) && gl->media_shader_enabled &&
+#if defined(HAVE_GLSL) && defined(HAVE_GL_PLANAR)
+   if (gl && gl->media_shader_enabled && gl->shader == &gl_glsl_backend
+         && (gl->flags & GL2_FLAG_HAVE_FBO))
+   {
+      struct gl_planar_sample sample;
+      if (gl_planar_sample_info(&gl->planar, (unsigned)image, &sample)
+            && gl_glsl_set_media_planar(gl->shader_data, &sample))
+      {
+         bool drawn = gl2_media_shader_draw(&gl->media_shader, gl, gl->shader,
+               gl->shader_data, image, source_dims, pos, dims,
+               gl->media_shader_frame, NULL, false);
+         gl_glsl_set_media_planar(gl->shader_data, NULL);
+         if (drawn) return true;
+      }
+   }
+#endif
+   return gl && gl->shader && gl->shader_data
+      && gl->shader->num_shaders(gl->shader_data)
+      && (gl->flags & GL2_FLAG_HAVE_FBO) && gl->media_shader_enabled &&
       gl2_media_shader_draw(&gl->media_shader, gl, gl->shader, gl->shader_data,
-            gl_media_pool_resolve(gl->media_pool,(GLuint)image), source_dims, pos, dims,
+            gl2_media_resolve(gl, (GLuint)image), source_dims, pos, dims,
             gl->media_shader_frame, hdr ? rows : NULL,
             gl->media_last_texture == image);
 }

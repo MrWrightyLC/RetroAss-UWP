@@ -805,6 +805,7 @@ struct CommonResources
     * them there. */
    bool frame_rect;
    bool viewer_colour;
+   bool frame_planar;
    float viewer_colour_rows[12];
    bool frame_linear;
 #ifdef VULKAN_ROLLING_SCANLINE_SIMULATION
@@ -847,6 +848,8 @@ struct slang_pass_parameter
    unsigned semantic_index;
 };
 
+#define SLANG_PASS_TARGETS 4
+
 struct slang_pass
 {
    VkDevice device;
@@ -887,6 +890,12 @@ struct slang_pass
    struct slang_framebuffer *framebuffer;
    struct slang_framebuffer *fb_feedback;
    VkRenderPass swapchain_render_pass;
+   /* A final pass's pipelines against other targets' render passes,
+    * made on first use; draw_pipeline, the one this draw binds, or
+    * VK_NULL_HANDLE for pipeline */
+   VkRenderPass target_passes[SLANG_PASS_TARGETS];
+   VkPipeline target_pipelines[SLANG_PASS_TARGETS];
+   VkPipeline draw_pipeline;
 
    /* Plain C struct: explicitly zero-initialized by slang_pass_new()'s
     * calloc, since the first build() and a teardown before any build()
@@ -1015,6 +1024,7 @@ struct vulkan_filter_chain
    gfx_media_history_t *media_history;
    gfx_media_history_ring_t history_ring;
    bool history_input_valid;
+   bool commands_recorded;
 
    /* Both in VIDEO_SCALE_PACK's layout; deferred_source_dims is the
     * accumulated source size for per-frame builds. */
@@ -1561,6 +1571,12 @@ static bool slang_chain_load_luts(vulkan_filter_chain *chain)
          any = true;
    if (!any)
       return true;
+   /* This chain is created by a viewer draw. Until it can borrow the
+    * existing chain's immutable LUTs, keep those presets on RGB rather
+    * than submitting a second upload and waiting for it here. */
+   if (chain->common.frame_planar)
+      return false;
+
 
    cmd_info.sType                                = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
    cmd_info.pNext                                = NULL;
@@ -1679,6 +1695,7 @@ static struct vulkan_filter_chain *slang_chain_new(
    chain->max_input_size_dims   = info->max_input_dims;
    chain->deferred_source_dims  = chain->max_input_size_dims;
    chain->common.frame_rect     = info->frame_rect;
+   chain->common.frame_planar   = info->frame_planar;
    chain->common.viewer_colour  = info->viewer_colour;
    chain->replay                = info->replay;
    if (     !slang_chain_set_swapchain_info(chain, info->swapchain)
@@ -1868,7 +1885,10 @@ static void slang_chain_flush(struct vulkan_filter_chain *chain)
     * blocks vkQueuePresentKHR for the duration, and cannot complete
     * while a hardware core waiting on that same lock still has work
     * to submit that the queue is waiting for. */
-   chain->wait_submissions(chain->queue_lock_handle);
+   /* A refused private planar chain has never recorded GPU work and
+    * cannot have submitted a LUT upload. */
+   if (!chain->common.frame_planar || chain->commands_recorded)
+      chain->wait_submissions(chain->queue_lock_handle);
    slang_chain_execute_deferred(chain);
 }
 
@@ -1931,6 +1951,8 @@ static void slang_chain_build_offscreen_passes(struct vulkan_filter_chain *chain
    Texture source;
    struct deferred_disposes *disposer;
    Texture original;
+
+   chain->commands_recorded = true;
 
    /* First frame, make sure our history and feedback textures
     * are in a clean state. */
@@ -2104,6 +2126,8 @@ static void slang_chain_build_viewport_pass(struct vulkan_filter_chain *chain,
    Texture source;
    Texture original;
    struct deferred_disposes *disposer = &chain->deferred_calls[chain->current_sync_index];
+
+   chain->commands_recorded = true;
 
    original.texture    = chain->input_texture;
    original.filter     = chain->passes[0]->pass_info.source_filter;
@@ -3345,12 +3369,28 @@ static unsigned slang_pass_set_pass_info(struct slang_pass *pass,
    return pass->current_framebuffer_size_dims;
 }
 
+/* The final pass's pipelines for other targets, gone with the pipeline
+ * they were made beside */
+static void slang_pass_free_targets(struct slang_pass *pass)
+{
+   unsigned i;
+   for (i = 0; i < SLANG_PASS_TARGETS; i++)
+   {
+      if (pass->target_pipelines[i] != VK_NULL_HANDLE)
+         vkDestroyPipeline(pass->device, pass->target_pipelines[i], NULL);
+      pass->target_passes[i]    = VK_NULL_HANDLE;
+      pass->target_pipelines[i] = VK_NULL_HANDLE;
+   }
+   pass->draw_pipeline = VK_NULL_HANDLE;
+}
+
 static void slang_pass_clear_vk(struct slang_pass *pass)
 {
    if (pass->pool != VK_NULL_HANDLE)
       vkDestroyDescriptorPool(pass->device, pass->pool, NULL);
    if (pass->pipeline != VK_NULL_HANDLE)
       vkDestroyPipeline(pass->device, pass->pipeline, NULL);
+   slang_pass_free_targets(pass);
    if (pass->set_layout != VK_NULL_HANDLE)
       vkDestroyDescriptorSetLayout(pass->device, pass->set_layout, NULL);
    if (pass->pipeline_layout != VK_NULL_HANDLE)
@@ -3546,7 +3586,9 @@ static bool slang_pass_init_pipeline_layout(struct slang_pass *pass)
    return true;
 }
 
-static bool slang_pass_init_pipeline(struct slang_pass *pass)
+/* The pass's pipeline against @render_pass, into *@out */
+static bool slang_pass_make_pipeline(struct slang_pass *pass,
+      VkRenderPass render_pass, VkPipeline *out)
 {
    VkGraphicsPipelineCreateInfo pipe;
    VkVertexInputBindingDescription binding;
@@ -3697,15 +3739,13 @@ static bool slang_pass_init_pipeline(struct slang_pass *pass)
    pipe.pColorBlendState     = &blend;
    pipe.pDynamicState        = &dynamic;
    pipe.layout               = pass->pipeline_layout;
-   pipe.renderPass           = pass->final_pass
-	   ? pass->swapchain_render_pass
-	   : pass->framebuffer->render_pass;
+   pipe.renderPass           = render_pass;
    pipe.subpass              = 0;
    pipe.basePipelineHandle   = VK_NULL_HANDLE;
    pipe.basePipelineIndex    = 0;
 
    if (vkCreateGraphicsPipelines(pass->device,
-            pass->cache, 1, &pipe, NULL, &pass->pipeline) != VK_SUCCESS)
+            pass->cache, 1, &pipe, NULL, out) != VK_SUCCESS)
    {
       vkDestroyShaderModule(pass->device, shader_stages[0].module, NULL);
       vkDestroyShaderModule(pass->device, shader_stages[1].module, NULL);
@@ -3715,6 +3755,17 @@ static bool slang_pass_init_pipeline(struct slang_pass *pass)
    vkDestroyShaderModule(pass->device, shader_stages[0].module, NULL);
    vkDestroyShaderModule(pass->device, shader_stages[1].module, NULL);
    return true;
+}
+
+/* The pass's own pipeline, against the swapchain's render pass for the
+ * final pass; the pipelines made for other targets go with the one they
+ * were made beside */
+static bool slang_pass_init_pipeline(struct slang_pass *pass)
+{
+   slang_pass_free_targets(pass);
+   return slang_pass_make_pipeline(pass, pass->final_pass
+         ? pass->swapchain_render_pass : pass->framebuffer->render_pass,
+         &pass->pipeline);
 }
 
 static void common_resources_init(CommonResources *common,
@@ -3968,6 +4019,32 @@ static void slang_pass_read_frame_in_place(struct slang_pass *pass)
       slang_pass_set_blob(pass, VK_SHADER_STAGE_FRAGMENT_BIT, slang_blob_adopt_words(nf, nfl));
 }
 
+static bool slang_pass_planar_in_place(struct slang_pass *pass)
+{
+#ifdef HAVE_RSLC
+   const struct video_shader *preset = pass->common->shader_preset;
+   struct slang_blob *vb = NULL, *fb = NULL;
+   enum slang_rect_result result;
+   if (pass->colour_tried) return true;
+   if (!preset || preset->pass[0].mipmap
+         || pass->common->frame_wrap != SLANG_RECT_WRAP_EDGE) return false;
+   if (pass->pass_number >= preset->passes) return true;
+   if (!slang_compile_planar(preset->pass[pass->pass_number].source.path,
+            pass->vertex_shader, pass->num_vertex_shader,
+            pass->fragment_shader, pass->num_fragment_shader,
+            pass->pass_number == 0, pass->common->frame_linear,
+            NULL, &result, &vb, &fb, NULL, NULL)) return false;
+   if (result == SLANG_RECT_UNSUPPORTED) return false;
+   if (vb) slang_pass_set_blob(pass, VK_SHADER_STAGE_VERTEX_BIT, vb);
+   if (fb) slang_pass_set_blob(pass, VK_SHADER_STAGE_FRAGMENT_BIT, fb);
+   pass->colour_tried = true;
+   return true;
+#else
+   (void)pass;
+   return false;
+#endif
+}
+
 static bool slang_pass_colour_in_place(struct slang_pass *pass)
 {
 #ifdef HAVE_RSLC
@@ -4032,10 +4109,15 @@ static bool slang_pass_build_layout(struct slang_pass *pass)
    if (!pass->common)
       return false;
 
-   if (pass->common->frame_rect)
-      slang_pass_read_frame_in_place(pass);
-   if (pass->common->viewer_colour && !slang_pass_colour_in_place(pass))
-      return false;
+   if (pass->common->frame_planar)
+   {
+      if (!slang_pass_planar_in_place(pass)) return false;
+   }
+   else
+   {
+      if (pass->common->frame_rect) slang_pass_read_frame_in_place(pass);
+      if (pass->common->viewer_colour && !slang_pass_colour_in_place(pass)) return false;
+   }
 
    slang_framebuffer_delete(&pass->framebuffer);
 
@@ -4083,6 +4165,25 @@ static bool slang_pass_build_layout(struct slang_pass *pass)
       pass->reflection.semantic_map = NULL;
       if (!refl_ok)
          return false;
+   }
+
+   if (pass->common->frame_planar)
+   {
+      const slang_texture_semantic_array *history =
+         &pass->reflection.semantic_textures[SLANG_TEXTURE_SEMANTIC_ORIGINAL_HISTORY];
+      const slang_texture_semantic_array *feedback =
+         &pass->reflection.semantic_textures[SLANG_TEXTURE_SEMANTIC_PASS_FEEDBACK];
+      const slang_texture_semantic_array *outputs =
+         &pass->reflection.semantic_textures[SLANG_TEXTURE_SEMANTIC_PASS_OUTPUT];
+      size_t at;
+      /* A forward/self output aliases the raw input before that pass has
+       * drawn. It cannot be treated as RGB in a private planar chain. */
+      for (at = pass->pass_number; at < outputs->size; at++)
+         if (outputs->data[at].texture) return false;
+      for (at = 1; at < history->size; at++)
+         if (history->data[at].texture) return false;
+      for (at = 0; at < feedback->size; at++)
+         if (feedback->data[at].texture) return false;
    }
 
    {
@@ -4673,7 +4774,8 @@ static void slang_pass_build_commands(struct slang_pass *pass,
       vkCmdBeginRenderPass(cmd, &rp_info, VK_SUBPASS_CONTENTS_INLINE);
    }
 
-   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pass->pipeline);
+   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+         pass->draw_pipeline ? pass->draw_pipeline : pass->pipeline);
    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
          pass->pipeline_layout,
          0, 1, &pass->sets[pass->sync_index], 0, NULL);
@@ -5910,6 +6012,46 @@ void vulkan_filter_chain_set_frame_direction(
       int32_t direction)
 {
    slang_chain_set_frame_direction(chain, direction);
+}
+
+bool vulkan_filter_chain_set_final_target(vulkan_filter_chain_t *chain,
+      VkRenderPass render_pass)
+{
+   unsigned i;
+   struct slang_pass *pass = chain->pass_count
+      ? chain->passes[chain->pass_count - 1] : NULL;
+   if (!pass || !pass->final_pass || pass->pipeline == VK_NULL_HANDLE)
+      return render_pass == VK_NULL_HANDLE;
+   pass->draw_pipeline = VK_NULL_HANDLE;
+   if (     render_pass == VK_NULL_HANDLE
+         || render_pass == pass->swapchain_render_pass)
+      return true;
+   for (i = 0; i < SLANG_PASS_TARGETS; i++)
+      if (pass->target_passes[i] == render_pass)
+      {
+         pass->draw_pipeline = pass->target_pipelines[i];
+         return true;
+      }
+   for (i = 0; i < SLANG_PASS_TARGETS; i++)
+      if (pass->target_passes[i] == VK_NULL_HANDLE)
+      {
+         if (!slang_pass_make_pipeline(pass, render_pass,
+                  &pass->target_pipelines[i]))
+         {
+            pass->target_pipelines[i] = VK_NULL_HANDLE;
+            return false;
+         }
+         pass->target_passes[i] = render_pass;
+         pass->draw_pipeline    = pass->target_pipelines[i];
+         return true;
+      }
+   return false;
+}
+
+void vulkan_filter_chain_forget_final_targets(vulkan_filter_chain_t *chain)
+{
+   if (chain->pass_count)
+      slang_pass_free_targets(chain->passes[chain->pass_count - 1]);
 }
 
 void vulkan_filter_chain_set_scissor(

@@ -1704,6 +1704,7 @@ RETROARCH
 ============================================================ */
 #include "../retroarch.c"
 #include "../runloop.c"
+#include "../core_instance.c"
 #include "../calendar_time.c"
 #ifdef HAVE_RUNAHEAD
 #include "../runahead.c"
@@ -1967,6 +1968,7 @@ DATA RUNLOOP
 #include "../tasks/task_translation.c"
 #endif
 #ifdef HAVE_COMPRESSION
+#include "../tasks/task_decompress_manifest.c"
 #include "../tasks/task_decompress.c"
 #endif
 #include "../tasks/task_database.c"

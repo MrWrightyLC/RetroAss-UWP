@@ -247,8 +247,9 @@ static void gfx_surface_pack(gfx_surface_t *s)
 /* s->img for an upload of @pixels in @pixfmt, and the texture key it
  * makes: the layout bit above the channel order, which is all an
  * in-place update has to agree with. A 2101010 frame the driver cannot
- * sample is narrowed in place to 8888 in the order @rgba names - only
- * for a slot, which is the surface's to rewrite. False for anything
+ * sample is narrowed into packed slot storage in the order @rgba names
+ * (in place for packed rows). Only slots are the surface's to rewrite.
+ * False for anything
  * else that cannot reach the GPU as it is: the submit fails rather
  * than upload one layout as another. */
 static bool gfx_surface_prepare(gfx_surface_t *s, const void *pixels,
@@ -285,10 +286,27 @@ static bool gfx_surface_prepare(gfx_surface_t *s, const void *pixels,
          s->img.pix10   = true;
          if (gfx_surface_must_narrow(pixfmt))
          {
+            size_t row = (size_t)s->img.width * sizeof(uint32_t);
             if (!is_slot)
                return false;
-            gfx_surface_pack(s);
-            image_texture_narrow_10bit(&s->img);
+            if (s->img_pitch > row)
+            {
+               const uint8_t *src = (const uint8_t*)s->img.pixels;
+               uint32_t *dst = (uint32_t*)s->own_slots[s->inflight_slot];
+               unsigned y;
+               /* The replacement needs packed rows. Narrow straight into
+                * its owned buffer instead of packing raw 10-bit pixels
+                * there and reading them a second time for conversion. */
+               for (y = 0; y < s->img.height; y++)
+                  image_texture_narrow_10bit_row(dst + (size_t)y * s->img.width,
+                        (const uint32_t*)(src + (size_t)y * s->img_pitch),
+                        s->img.width, rgba);
+               s->img.pixels = dst;
+               s->img_pitch = row;
+               s->img.pix10 = false;
+            }
+            else
+               image_texture_narrow_10bit(&s->img);
          }
          break;
       default:
@@ -724,7 +742,8 @@ static enum gfx_surface_submit_result gfx_surface_submit_img(
       s->node.lend_padded = s->padded;
       s->node.lent_idx[0] = s->node.lent_idx[1] = -1;
       s->node.lent_mem[0] = s->node.lent_mem[1] = NULL;
-      if (!need_load && s->num_slots && !GFX_SURFACE_IS_PLANAR(s))
+      if (!need_load && s->num_slots && !GFX_SURFACE_IS_PLANAR(s)
+            && s->img.pixels == s->slots[slot])
       {
          if (s->num_slots >= 2)
             s->node.lend = (slot < 2 && !(s->lent & (1u << slot)))
@@ -926,14 +945,14 @@ enum gfx_surface_submit_result gfx_surface_submit(gfx_surface_t *s,
    return r;
 }
 
-enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
-      const void *pixels, bool rgba)
+static enum gfx_surface_submit_result gfx_surface_submit_pixels_slot(gfx_surface_t *s,
+      const void *pixels, bool rgba, unsigned slot)
 {
    enum gfx_surface_submit_result r;
    uint8_t fmt;
    bool narrow;
 
-   if (!s || !pixels || !s->num_slots)
+   if (!s || !pixels || !s->num_slots || slot >= s->num_slots)
    {
       GFX_INSTR_INC(GFX_INSTR_SUBMIT_FAILED);
       return GFX_SURFACE_SUBMIT_FAILED;
@@ -957,7 +976,7 @@ enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
     * thread's purposes, and is not the surface's to narrow; a slot is
     * both. Narrow on the way into it when required; otherwise copy. */
    /* With a slot lent, the driver's copy path may have no slot of its
-    * own left, so the frame goes through slot 0 like the rest. */
+    * own left, so the frame goes through its originating slot. */
    if (     narrow
          || s->lent
 #ifdef HAVE_THREADS
@@ -965,7 +984,7 @@ enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
 #endif
       )
    {
-      if (!gfx_surface_slot_writable(s, 0))
+      if (!gfx_surface_slot_writable(s, slot))
       {
          GFX_INSTR_INC(GFX_INSTR_SUBMIT_BUSY);
          return GFX_SURFACE_SUBMIT_BUSY;
@@ -977,34 +996,34 @@ enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
          {
             /* Read the caller's cached pixels once and convert straight
              * into the slot, including a driver's padded upload loan. */
-            if (s->pitch[0] == row)
-               image_texture_narrow_10bit_row(s->slots[0],
+            if (s->pitch[slot] == row)
+               image_texture_narrow_10bit_row(s->slots[slot],
                      (const uint32_t*)pixels,
                      (size_t)VIDEO_SCALE_W(s->dims) * VIDEO_SCALE_H(s->dims), rgba);
             else
                for (y = 0; y < VIDEO_SCALE_H(s->dims); y++)
                   image_texture_narrow_10bit_row(
-                     (uint32_t*)((uint8_t*)s->slots[0] + (size_t)y * s->pitch[0]),
+                     (uint32_t*)((uint8_t*)s->slots[slot] + (size_t)y * s->pitch[slot]),
                      (const uint32_t*)pixels + (size_t)y * VIDEO_SCALE_W(s->dims),
                      VIDEO_SCALE_W(s->dims), rgba);
-            s->inflight_slot = 0;
-            r = gfx_surface_prepare(s, s->slots[0], IMAGE_PIXFMT_8888,
+            s->inflight_slot = slot;
+            r = gfx_surface_prepare(s, s->slots[slot], IMAGE_PIXFMT_8888,
                   rgba, true, &fmt)
-               ? gfx_surface_submit_img(s, 0, fmt) : GFX_SURFACE_SUBMIT_FAILED;
+               ? gfx_surface_submit_img(s, slot, fmt) : GFX_SURFACE_SUBMIT_FAILED;
             if (r == GFX_SURFACE_SUBMIT_DONE)
-               gfx_surface_lend(s, 0);
+               gfx_surface_lend(s, slot);
             gfx_surface_count(r);
             return r;
          }
          GFX_INSTR_INC(GFX_INSTR_SUBMIT_COPY);
-         if (s->pitch[0] == row)
-            memcpy(s->slots[0], pixels, row * VIDEO_SCALE_H(s->dims));
+         if (s->pitch[slot] == row)
+            memcpy(s->slots[slot], pixels, row * VIDEO_SCALE_H(s->dims));
          else
             for (y = 0; y < VIDEO_SCALE_H(s->dims); y++)
-               memcpy((uint8_t*)s->slots[0] + (size_t)y * s->pitch[0],
+               memcpy((uint8_t*)s->slots[slot] + (size_t)y * s->pitch[slot],
                      (const uint8_t*)pixels + (size_t)y * row, row);
       }
-      return gfx_surface_submit(s, 0, rgba);
+      return gfx_surface_submit(s, slot, rgba);
    }
 
    r = gfx_surface_prepare(s, pixels, s->pixfmt, rgba, false, &fmt)
@@ -1014,19 +1033,31 @@ enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
    return r;
 }
 
-enum gfx_surface_submit_result gfx_surface_submit_pixels_held(gfx_surface_t *s,
+enum gfx_surface_submit_result gfx_surface_submit_pixels(gfx_surface_t *s,
+      const void *pixels, bool rgba)
+{
+   return gfx_surface_submit_pixels_slot(s, pixels, rgba, 0);
+}
+
+enum gfx_surface_submit_result gfx_surface_submit_pixels_held(gfx_surface_t *s, unsigned slot,
       const void *pixels, bool rgba)
 {
    enum gfx_surface_submit_result r;
    uint8_t fmt;
-   if (!s || !pixels || !s->num_slots)
+   if (!s || !pixels || !s->num_slots || slot >= s->num_slots)
       return GFX_SURFACE_SUBMIT_FAILED;
    if (s->inflight)
       return GFX_SURFACE_SUBMIT_BUSY;
-   if (s->lent || GFX_SURFACE_IS_PLANAR(s) || gfx_surface_must_narrow(s->pixfmt))
-      return gfx_surface_submit_pixels(s, pixels, rgba);
+   if (GFX_SURFACE_IS_PLANAR(s))
+   {
+      gfx_surface_planes_t p;
+      gfx_surface_planes_of(s, pixels, &p);
+      return gfx_surface_submit_planes_held(s, slot, &p, rgba);
+   }
+   if (s->lent || gfx_surface_must_narrow(s->pixfmt))
+      return gfx_surface_submit_pixels_slot(s, pixels, rgba, slot);
    r = gfx_surface_prepare(s, pixels, s->pixfmt, rgba, false, &fmt)
-      ? gfx_surface_submit_img(s, 0, fmt) : GFX_SURFACE_SUBMIT_FAILED;
+      ? gfx_surface_submit_img(s, slot, fmt) : GFX_SURFACE_SUBMIT_FAILED;
    gfx_surface_count(r);
    return r;
 }
@@ -1039,12 +1070,13 @@ void gfx_surface_set_yuv(gfx_surface_t *s, unsigned flags)
 }
 
 static enum gfx_surface_submit_result gfx_surface_submit_planes_internal(gfx_surface_t *s,
-      const gfx_surface_planes_t *p, bool rgba, bool held)
+      const gfx_surface_planes_t *p, bool rgba, bool held, unsigned slot)
 {
    enum gfx_surface_submit_result r;
    uint8_t fmt;
 
-   if (!s || !GFX_SURFACE_IS_PLANAR(s) || !p)
+   if (!s || !GFX_SURFACE_IS_PLANAR(s) || !p
+         || (held && slot >= (s->num_slots ? s->num_slots : 1)))
    {
       GFX_INSTR_INC(GFX_INSTR_SUBMIT_FAILED);
       return GFX_SURFACE_SUBMIT_FAILED;
@@ -1074,7 +1106,7 @@ static enum gfx_surface_submit_result gfx_surface_submit_planes_internal(gfx_sur
    (void)held;
 #endif
    r = gfx_surface_planar(s, p, rgba, &fmt)
-      ? gfx_surface_submit_img(s, 0, fmt)
+      ? gfx_surface_submit_img(s, slot, fmt)
       : GFX_SURFACE_SUBMIT_FAILED;
    gfx_surface_count(r);
    return r;
@@ -1083,13 +1115,13 @@ static enum gfx_surface_submit_result gfx_surface_submit_planes_internal(gfx_sur
 enum gfx_surface_submit_result gfx_surface_submit_planes(gfx_surface_t *s,
       const gfx_surface_planes_t *p, bool rgba)
 {
-   return gfx_surface_submit_planes_internal(s, p, rgba, false);
+   return gfx_surface_submit_planes_internal(s, p, rgba, false, 0);
 }
 
-enum gfx_surface_submit_result gfx_surface_submit_planes_held(gfx_surface_t *s,
+enum gfx_surface_submit_result gfx_surface_submit_planes_held(gfx_surface_t *s, unsigned slot,
       const gfx_surface_planes_t *p, bool rgba)
 {
-   return gfx_surface_submit_planes_internal(s, p, rgba, true);
+   return gfx_surface_submit_planes_internal(s, p, rgba, true, slot);
 }
 
 enum gfx_surface_submit_result gfx_surface_submit_external(gfx_surface_t *s,

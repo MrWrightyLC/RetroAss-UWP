@@ -1161,6 +1161,20 @@ bool image_transfer_anim_stream_set_output_stride(void *stream,
 {
    switch (type)
    {
+      case IMAGE_TYPE_PNG:
+#ifdef HAVE_RPNG
+         return rpng_apng_stream_set_output_stride(
+               (rpng_apng_stream_t*)stream, out, stride);
+#else
+         break;
+#endif
+      case IMAGE_TYPE_WEBP:
+#ifdef HAVE_RWEBP
+         return rwebp_anim_stream_set_output_stride(
+               (rwebp_anim_stream_t*)stream, out, stride);
+#else
+         break;
+#endif
       case IMAGE_TYPE_WEBM:
 #ifdef HAVE_RWEBM
          return rwebm_video_stream_set_output_stride(
@@ -1176,9 +1190,7 @@ bool image_transfer_anim_stream_set_output_stride(void *stream,
          break;
 #endif
       default:
-         /* APNG and WEBP compose each frame on a persistent canvas
-          * that the next frame is built from: their frames come out
-          * of the canvas. */
+         /* Other animations compose on a persistent canvas. */
          break;
    }
    return false;
@@ -1257,6 +1269,41 @@ bool image_transfer_anim_stream_borrow_planar(
       default:
          break;
    }
+   return false;
+}
+
+bool image_transfer_anim_stream_retain_pixels(void *stream,
+      enum image_type_enum type, void **owner, void (**release)(void*))
+{
+   (void)stream; (void)type;
+   if (!owner || !release) return false;
+#ifdef HAVE_RWEBP
+   if (type == IMAGE_TYPE_WEBP)
+   {
+      void *pixels = rwebp_anim_stream_take_pixels((rwebp_anim_stream_t*)stream);
+      if (!pixels) return false;
+      *owner = pixels;
+      *release = free;
+      return true;
+   }
+#endif
+   return false;
+}
+
+bool image_transfer_anim_stream_retain_planar(const void *stream,
+      enum image_type_enum type, void **owner, void (**release)(void*))
+{
+   (void)stream; (void)type; (void)owner; (void)release;
+#ifdef HAVE_RWEBM
+   if (type == IMAGE_TYPE_WEBM)
+      return rwebm_video_stream_retain_planar(
+            (const rwebm_video_stream_t*)stream, owner, release);
+#endif
+#ifdef HAVE_RMP4
+   if (type == IMAGE_TYPE_MP4)
+      return rmp4_video_stream_retain_planar(
+            (const rmp4_video_stream_t*)stream, owner, release);
+#endif
    return false;
 }
 

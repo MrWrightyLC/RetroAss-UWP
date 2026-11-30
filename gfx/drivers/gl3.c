@@ -1298,6 +1298,33 @@ static GLuint gl3_plastic_program(gl3_t *gl);
 static GLuint gl3_font_plastic_program(gl3_t *gl);
 #endif
 
+#ifdef HAVE_GL_PLANAR
+static bool gl3_media_referenced(void *context, GLuint image);
+#endif
+static GLuint gl3_media_resolve(gl3_t *gl, GLuint texture)
+{
+#ifdef HAVE_GL_PLANAR
+   unsigned width, height;
+   if (gl_planar_pending(&gl->planar, texture, &width, &height))
+   {
+      GLuint destination;
+      if (!gl_planar_prepare_rgb(&gl->planar, texture)) return 0;
+      destination = gl_media_pool_prepare_ex(&gl->media_pool, texture, width, height,
+            gl3_media_referenced, gl, GL_MEDIA_POOL_SWIZZLE | GL_MEDIA_POOL_UNPACK | GL_MEDIA_POOL_MUTABLE_MIPS);
+      if (!destination) return 0;
+#ifdef HAVE_SLANG
+      if (!gl3_filter_chain_preserve_history(gl->media_shader_chain, destination)) return 0;
+#endif
+#ifdef HAVE_GLSL
+      if (!gl3_media_shader_preserve(gl->media_legacy_shader, destination)) return 0;
+#endif
+      if (!gl_planar_resolve_target(&gl->planar, texture, destination)) return 0;
+      gl_media_pool_publish(gl->media_pool, texture, destination);
+   }
+#endif
+   return gl_media_pool_resolve(gl->media_pool, texture);
+}
+
 static void gfx_display_gl3_draw(gfx_display_ctx_draw_t *draw,
       void *data, unsigned video_dims)
 {
@@ -1323,6 +1350,15 @@ static void gfx_display_gl3_draw(gfx_display_ctx_draw_t *draw,
 
    glViewport(VIDEO_POS_X(draw->pos), VIDEO_POS_Y(draw->pos),
          VIDEO_SCALE_W(draw->dims), VIDEO_SCALE_H(draw->dims));
+#ifdef HAVE_GL_PLANAR
+   if (!draw->effect && !draw->pipeline_id
+         && coords.vertices == 4 && draw->texture
+         && gl_planar_render(&gl->planar, (unsigned)draw->texture,
+            coords.vertex, coords.tex_coord, coords.color,
+            draw->matrix_data ? (const float*)draw->matrix_data : gl->mvp_no_rot.data))
+      return;
+#endif
+
 
 #if defined(HAVE_SHADERPIPELINE) && defined(HAVE_GLSL)
    {
@@ -1340,7 +1376,7 @@ static void gfx_display_gl3_draw(gfx_display_ctx_draw_t *draw,
    {
       glActiveTexture(GL_TEXTURE0);
       glBindTexture(GL_TEXTURE_2D, draw->texture
-            ? gl_media_pool_resolve(gl->media_pool,(GLuint)draw->texture) : gl->white_texture);
+            ? gl3_media_resolve(gl, (GLuint)draw->texture) : gl->white_texture);
 
       if (draw->pipeline_id == VIDEO_SHADER_XMB_PLASTIC)
          gl->chain.shader->use(gl, gl->chain.shader_data,
@@ -1369,7 +1405,7 @@ static void gfx_display_gl3_draw(gfx_display_ctx_draw_t *draw,
 
       glActiveTexture(GL_TEXTURE1);
       glBindTexture(GL_TEXTURE_2D, draw->texture
-            ? gl_media_pool_resolve(gl->media_pool,(GLuint)draw->texture) : gl->white_texture);
+            ? gl3_media_resolve(gl, (GLuint)draw->texture) : gl->white_texture);
 
 #ifdef HAVE_SHADERPIPELINE
       if (fx && (fx->flags & GFX_EFFECT_BLEND_ADD))
@@ -1574,7 +1610,7 @@ static bool gfx_display_gl3_mesh_draw(void *data, unsigned video_dims,
    glUseProgram(gl->pipelines.mesh);
    glUniform4fv(gl->pipelines.mesh_loc.flat_ubo_vertex, 5, ubo);
    glActiveTexture(GL_TEXTURE1);
-   glBindTexture(GL_TEXTURE_2D, texture ? gl_media_pool_resolve(gl->media_pool,(GLuint)texture) : gl->white_texture);
+   glBindTexture(GL_TEXTURE_2D, texture ? gl3_media_resolve(gl, (GLuint)texture) : gl->white_texture);
 
    /* Read as stored: three floats, two 16-bit and four 8-bit
     * normalised integers */
@@ -2473,7 +2509,7 @@ static void gl3_render_overlay(gl3_t *gl,
       if (!gl->overlay_tex[i])
          continue;
       glActiveTexture(GL_TEXTURE1);
-      glBindTexture(GL_TEXTURE_2D, gl_media_pool_resolve(gl->media_pool,gl->overlay_tex[i]));
+      glBindTexture(GL_TEXTURE_2D, gl3_media_resolve(gl, gl->overlay_tex[i]));
       glDrawArrays(GL_TRIANGLE_STRIP, (GLint)(4 * i), 4);
    }
 
@@ -8537,7 +8573,7 @@ static void gl3_texture_load(gl3_t *gl, const struct texture_image *ti,
    {
 #ifdef HAVE_GL_PLANAR
       if (gl)
-         *id = gl_planar_load(&gl->planar, ti,
+         *id = gl_planar_load_deferred(&gl->planar, ti,
                filter_type != TEXTURE_FILTER_NEAREST
                && filter_type != TEXTURE_FILTER_MIPMAP_NEAREST, true);
 #endif
@@ -8675,6 +8711,16 @@ static enum video_texture_update gl3_update_texture_internal(gl3_t *gl,
    const void *pixels = ti->pixels;
    int lent           = -1;
    GLuint destination = gl ? gl_media_pool_resolve(gl->media_pool,(GLuint)id) : (GLuint)id;
+#ifdef HAVE_GL_PLANAR
+   if (gl && ti->planar && gl_planar_update_deferred(&gl->planar, (unsigned)id, ti))
+   {
+      gl3_media_texture_changed(gl, id, true);
+      return VIDEO_TEXTURE_UPDATE_DONE;
+   }
+   if (gl && !gl3_media_resolve(gl, (GLuint)id))
+      return VIDEO_TEXTURE_UPDATE_REFUSED;
+#endif
+
    if (gl)
    {
       destination=gl_media_pool_prepare_ex(&gl->media_pool,(GLuint)id,ti->width,ti->height,
@@ -8832,6 +8878,16 @@ static bool gl3_get_current_software_framebuffer(void *data,
    return true;
 }
 
+/* Menu uploads read their own pixel format, independently of the core.
+ * The wrapper retires these persistent mappings through the upload fence. */
+static void *gl3_menu_mem_alloc(void *data, size_t size, uintptr_t *id)
+{
+   gl3_t *gl = (gl3_t*)data;
+   if (!gl)
+      return NULL;
+   return gl_frame_mem_alloc(&gl->frame_mem, size, id);
+}
+
 static bool gl3_frame_mem_ready(void *data, uintptr_t id)
 {
    gl3_t *gl = (gl3_t*)data;
@@ -8912,6 +8968,10 @@ static void gl3_set_texture_frame(void *data,
    unsigned base_size   = rgb32 ? sizeof(uint32_t) : sizeof(uint16_t);
    gl3_t *gl            = (gl3_t*)data;
    bool recreate;
+#ifdef HAVE_GL_FRAME_MEM
+   int fm_slot         = -1;
+   size_t offset       = 0;
+#endif
    /* What the last frame carried, not what the setting says now: the
     * video thread applies this in thread_update_driver_state(). */
    GLenum menu_filter;
@@ -8951,10 +9011,21 @@ static void gl3_set_texture_frame(void *data,
    glPixelStorei(GL_UNPACK_ALIGNMENT, base_size);
    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+#ifdef HAVE_GL_FRAME_MEM
+   fm_slot = gl_frame_mem_bind(gl->frame_mem, frame,
+         (size_t)VIDEO_SCALE_W(dims) * VIDEO_SCALE_H(dims) * base_size,
+         &offset);
+   if (fm_slot >= 0)
+      frame = (const void*)offset;
+#endif
    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                    VIDEO_SCALE_W(dims), VIDEO_SCALE_H(dims), GL_RGBA, rgb32
                    ? GL_UNSIGNED_BYTE
                    : GL_UNSIGNED_SHORT_4_4_4_4, frame);
+#ifdef HAVE_GL_FRAME_MEM
+   if (fm_slot >= 0)
+      gl_frame_mem_unbind(gl->frame_mem, fm_slot);
+#endif
 
    /* Filter/wrap/swizzle are set every call: the linear-filter menu
     * setting can toggle at runtime, and the cost of these calls is
@@ -9605,10 +9676,17 @@ static const video_poke_interface_t gl3_poke_interface = {
    NULL, /* get_last_present_sync */
    NULL, /* record_read */
 #ifdef HAVE_GL_PLANAR
-   gl3_import_movie_frame
+   gl3_import_movie_frame,
 #else
-   NULL  /* import_movie_frame */
+   NULL, /* import_movie_frame */
 #endif
+   NULL, /* get_menu_framebuffer */
+#ifdef HAVE_GL_FRAME_MEM
+   gl3_menu_mem_alloc,
+#else
+   NULL, /* menu_mem_alloc */
+#endif
+   0 /* menu_mem_pitch_align */
 };
 
 static void gl3_get_poke_interface(void *data,
@@ -9782,6 +9860,7 @@ static bool gfx_display_gl3_media_slang_draw(void *data, uintptr_t image,
    math_matrix_4x4 mvp;
    struct video_shader *live, *preset;
    GLint target, viewport[4], format;
+   GLuint resolved;
    GLboolean blend, scissor;
    unsigned i;
    (void)video_dims;
@@ -9791,6 +9870,8 @@ static bool gfx_display_gl3_media_slang_draw(void *data, uintptr_t image,
 #ifndef HAVE_RSLC
    if (gl->scrgb.active && gl3_fp16_is((GLuint)image)) return false;
 #endif
+   resolved = gl3_media_resolve(gl, (GLuint)image);
+   if (!resolved) return false; /* no free RGB version: retain direct drawing */
    live = gl3_filter_chain_get_preset(gl->filter_chain);
    preset = gl3_filter_chain_get_preset(chain);
    if (live && preset && live->num_parameters == preset->num_parameters)
@@ -9802,13 +9883,13 @@ static bool gfx_display_gl3_media_slang_draw(void *data, uintptr_t image,
    blend = glIsEnabled(GL_BLEND);
    scissor = glIsEnabled(GL_SCISSOR_TEST);
    glActiveTexture(GL_TEXTURE0);
-   glBindTexture(GL_TEXTURE_2D, gl_media_pool_resolve(gl->media_pool,(GLuint)image));
+   glBindTexture(GL_TEXTURE_2D, resolved);
 #ifndef HAVE_OPENGLES
    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
 #else
    format = GL_RGBA8;
 #endif
-   texture.image = gl_media_pool_resolve(gl->media_pool,(GLuint)image);
+   texture.image = resolved;
    texture.dims = source_dims;
    texture.padded_dims = source_dims;
    texture.origin = 0;
@@ -9819,8 +9900,15 @@ static bool gfx_display_gl3_media_slang_draw(void *data, uintptr_t image,
    glDisable(GL_SCISSOR_TEST);
    gl3_filter_chain_set_frame_count(chain, gl->media_shader_frame);
    gl3_filter_chain_set_frame_direction(chain, 1);
+   gl3_filter_chain_set_frame_time_delta(chain,
+         (uint32_t)video_driver_get_frame_time_delta_usec());
+   gl3_filter_chain_set_original_fps(chain, video_driver_get_original_fps());
+   gl3_filter_chain_set_shader_subframes(chain, 1);
+   gl3_filter_chain_set_current_shader_subframe(chain, 1);
    gl3_filter_chain_set_rotation(chain, 0);
    gl3_filter_chain_set_core_aspect(chain,
+         (float)VIDEO_SCALE_W(source_dims) / VIDEO_SCALE_H(source_dims));
+   gl3_filter_chain_set_core_aspect_rot(chain,
          (float)VIDEO_SCALE_W(source_dims) / VIDEO_SCALE_H(source_dims));
    {
       float rows[12];
@@ -9880,10 +9968,27 @@ static bool gfx_display_gl3_media_shader_draw(void *data, uintptr_t image,
    bool hdr = gl && gl->scrgb.active && gl3_fp16_is((GLuint)image);
    if (hdr) hdr_viewer_colour_rows(rows, true, gl->scrgb.menu_nits,
          gl->scrgb.expand_gamut);
+#ifdef HAVE_GL_PLANAR
+   if (gl && gl->media_shader_enabled && gl->chain.active
+         && gl->chain.shader == &gl_glsl_backend)
+   {
+      struct gl_planar_sample sample;
+      if (gl_planar_sample_info(&gl->planar, (unsigned)image, &sample)
+            && gl_glsl_set_media_planar(gl->chain.shader_data, &sample))
+      {
+         bool drawn = gl3_media_shader_draw(&gl->media_legacy_shader, gl,
+               gl->chain.shader, gl->chain.shader_data, image, source_dims, pos,
+               dims, gl->media_shader_frame, NULL, false);
+         gl_glsl_set_media_planar(gl->chain.shader_data, NULL);
+         if (drawn) return true;
+      }
+   }
+#endif
    if (gl && gl->chain.active && gl->chain.shader)
-      return gl->media_shader_enabled && gl3_media_shader_draw(
+      return gl->media_shader_enabled && gl->chain.shader_data
+         && gl->chain.shader->num_shaders(gl->chain.shader_data) && gl3_media_shader_draw(
             &gl->media_legacy_shader, gl, gl->chain.shader, gl->chain.shader_data,
-            gl_media_pool_resolve(gl->media_pool,(GLuint)image), source_dims, pos, dims,
+            gl3_media_resolve(gl, (GLuint)image), source_dims, pos, dims,
             gl->media_shader_frame, hdr ? rows : NULL,
             gl->media_last_texture == image);
 #endif

@@ -47,6 +47,9 @@
 #include <utime.h>
 #endif
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <boolean.h>
 #include <compat/strl.h>
 #include <retro_miscellaneous.h>
@@ -1814,7 +1817,106 @@ static void test_dock_rows(void)
          "negative order becomes 0");
    CHECK(strcmp(companion_dock_key(COMPANION_DOCK_CORE_INFO), "core_info") == 0
          && strcmp(companion_dock_key(COMPANION_DOCK_LOG), "log") == 0
+         && strcmp(companion_dock_key(COMPANION_DOCK_SHORTCUTS), "shortcuts") == 0
          && companion_dock_key(COMPANION_DOCK_COUNT)[0] == '\0', "dock keys");
+
+   /* Shortcuts: one per window and per dock but itself, keys unique;
+    * the order row wins, unknown and foreign tokens are skipped, keys
+    * missing from it follow in table order. */
+   {
+      settings_t   *st = config_get_ptr();
+      unsigned char ord[COMPANION_SHORTCUT_COUNT];
+      char          list[32];
+      bool          ok = true, dock_seen[COMPANION_DOCK_COUNT];
+      size_t        a, b;
+      memset(dock_seen, 0, sizeof(dock_seen));
+      for (a = 0; a < COMPANION_SHORTCUT_COUNT; a++)
+      {
+         const companion_shortcut_t *sc = companion_shortcut_get(a);
+         if (sc->kind == COMPANION_SHORTCUT_DOCK)
+         {
+            ok = ok && sc->target != COMPANION_DOCK_SHORTCUTS && !dock_seen[sc->target];
+            dock_seen[sc->target] = true;
+         }
+         for (b = a + 1; b < COMPANION_SHORTCUT_COUNT; b++)
+            ok = ok && strcmp(sc->key, companion_shortcut_get(b)->key) != 0;
+      }
+      CHECK(ok && !companion_shortcut_get(COMPANION_SHORTCUT_COUNT),
+            "shortcuts: every dock once, unique keys");
+
+      strlcpy(st->arrays.desktop_menu_shortcuts_order,
+            "log,settings:video.0.1,bogus,core_options",
+            sizeof(st->arrays.desktop_menu_shortcuts_order));
+      companion_shortcuts_order(st, ord);
+      CHECK(strcmp(companion_shortcut_get(ord[0])->key, "log") == 0
+            && strcmp(companion_shortcut_get(ord[1])->key, "core_options") == 0
+            && strcmp(companion_shortcut_get(ord[2])->key, "controls") == 0
+            && strcmp(companion_shortcut_get(ord[COMPANION_SHORTCUT_COUNT - 1])->key,
+               "core_info") == 0,
+            "shortcuts: saved order first, the rest in table order");
+      st->arrays.desktop_menu_shortcuts_order[0] = '\0';
+      companion_shortcuts_order(st, ord);
+      for (a = 0, ok = true; a < COMPANION_SHORTCUT_COUNT; a++)
+         ok = ok && ord[a] == a;
+      CHECK(ok, "shortcuts: no order row is table order");
+
+      list[0] = '\0';
+      CHECK(companion_list_add(list, sizeof(list), "log")
+            && companion_list_add(list, sizeof(list), "core")
+            && companion_list_add(list, sizeof(list), "log")
+            && strcmp(list, "log,core") == 0
+            && companion_list_index(list, "core") == 1
+            && companion_list_index(list, "cor") == -1
+            && companion_list_index(list, "lo") == -1,
+            "list: add is idempotent, index matches whole tokens");
+      CHECK(!companion_list_add(list, sizeof(list), "a,b")
+            && !companion_list_add(list, 10, "search"),
+            "list: refuses commas and what does not fit");
+      companion_list_add(list, sizeof(list), "search");
+      companion_list_remove(list, "core");
+      CHECK(strcmp(list, "log,search") == 0, "list: remove from the middle");
+      companion_list_remove(list, "search");
+      CHECK(strcmp(list, "log") == 0, "list: remove the last token");
+      companion_list_remove(list, "log");
+      CHECK(list[0] == '\0', "list: remove the only token");
+
+      {
+         static const char * const mine[3] = { "core_options", "log", "controls" };
+         char row[64];
+         strlcpy(row, "log,settings:video.0.1,core_options", sizeof(row));
+         companion_list_merge_order(row, sizeof(row), mine, 3);
+         CHECK(strcmp(row, "core_options,settings:video.0.1,log,controls") == 0,
+               "list: a save keeps another backend's tokens in place (%s)", row);
+      }
+
+      strlcpy(st->arrays.desktop_menu_shortcuts_removed, "boxart",
+            sizeof(st->arrays.desktop_menu_shortcuts_removed));
+      for (a = 0, ok = true; a < COMPANION_SHORTCUT_COUNT; a++)
+         ok = ok && companion_shortcut_removed(st, a)
+            == (strcmp(companion_shortcut_get(a)->key, "boxart") == 0);
+      CHECK(ok, "shortcuts: removed row");
+      st->arrays.desktop_menu_shortcuts_removed[0] = '\0';
+   }
+
+   /* Utility window rows: x,y,w,h; negative positions survive (a
+    * monitor left of the primary), zero or junk sizes do not parse. */
+   {
+      companion_rect_t r;
+      char row[48];
+      CHECK(companion_window_row_parse("-1600,-20,640,480", &r)
+            && VIDEO_POS_X(r.pos) == -1600 && VIDEO_POS_Y(r.pos) == -20
+            && VIDEO_SCALE_W(r.dims) == 640 && VIDEO_SCALE_H(r.dims) == 480,
+            "window row: negative position");
+      companion_window_row_format(row, sizeof(row), &r);
+      CHECK(strcmp(row, "-1600,-20,640,480") == 0, "window row: round trip (%s)", row);
+      CHECK(!companion_window_row_parse("", &r)
+            && !companion_window_row_parse("10,10,0,480", &r)
+            && !companion_window_row_parse("10,10,640", &r)
+            && !companion_window_row_parse("10,10,640,480,1", &r)
+            && !companion_window_row_parse("10,x,640,480", &r)
+            && !companion_window_row_parse("40000,0,640,480", &r),
+            "window row: junk refused");
+   }
 
    /* The first shipped format (area,shown,size[,tab]) still parses:
     * size is the width, everything else defaults. */
@@ -1899,16 +2001,18 @@ static void test_dock_model(void)
    int idx, i;
 
    m.gap = 5; m.strip_h = 20; m.tab_h = 22; m.min_pane = 60;
-   m.def_side = 280; m.def_bar = 150; m.def_slot = 200;
+   m.def_side = 280; m.def_bar = 150; m.def_slot = 200; m.def_shortcuts = 0;
    client.pos  = VIDEO_POS_PACK(0, 0);
    client.dims = VIDEO_SCALE_PACK(1280, 720);
 
-   /* The default is Qt's: three left, a four-tab group above Core Info
+   /* The default is Qt's: four left, a four-tab group above Core Info
     * on the right, the log hidden below. */
    companion_dock_default(&l);
-   CHECK(l.nslots[COMPANION_DOCK_LEFT] == 3 && l.nslots[COMPANION_DOCK_RIGHT] == 2
+   CHECK(l.nslots[COMPANION_DOCK_LEFT] == 4
+         && l.slot[COMPANION_DOCK_LEFT][1].members[0] == COMPANION_DOCK_SHORTCUTS
+         && l.nslots[COMPANION_DOCK_RIGHT] == 2
          && l.nslots[COMPANION_DOCK_BOTTOM] == 1 && !l.shown[COMPANION_DOCK_LOG]
-         && l.slots[COMPANION_DOCK_RIGHT][0].n == 4
+         && l.slot[COMPANION_DOCK_RIGHT][0].n == 4
          && companion_dock_raised(&l, COMPANION_DOCK_TITLE) == COMPANION_DOCK_BOXART,
          "dock: default layout");
 
@@ -1926,9 +2030,9 @@ static void test_dock_model(void)
          "dock: tab bar on the group only, Core Info below the thumbnails");
    CHECK(RY(g.pane[COMPANION_DOCK_CORE_INFO]) + RH(g.pane[COMPANION_DOCK_CORE_INFO]) == 720,
          "dock: the last slot reaches the bottom (%d)", RY(g.pane[COMPANION_DOCK_CORE_INFO]) + RH(g.pane[COMPANION_DOCK_CORE_INFO]));
-   CHECK(l.slots[COMPANION_DOCK_RIGHT][0].size + l.slots[COMPANION_DOCK_RIGHT][1].size + 5 == 720,
-         "dock: sizes written back (%d + %d)", l.slots[COMPANION_DOCK_RIGHT][0].size, l.slots[COMPANION_DOCK_RIGHT][1].size);
-   CHECK(g.ngaps == 2 + 2 + 1, "dock: two side gaps, two between the left slots, one on the right (%d)", g.ngaps);
+   CHECK(l.slot[COMPANION_DOCK_RIGHT][0].size + l.slot[COMPANION_DOCK_RIGHT][1].size + 5 == 720,
+         "dock: sizes written back (%d + %d)", l.slot[COMPANION_DOCK_RIGHT][0].size, l.slot[COMPANION_DOCK_RIGHT][1].size);
+   CHECK(g.ngaps == 2 + 3 + 1, "dock: two side gaps, three between the left slots, one on the right (%d)", g.ngaps);
 
    /* Hit testing: the strip, a tab, a gap. */
    companion_dock_hit_test(&l, &g, &m, RX(g.strip[COMPANION_DOCK_BOXART]) + 4, RY(g.strip[COMPANION_DOCK_BOXART]) + 4, &hit);
@@ -1951,9 +2055,9 @@ static void test_dock_model(void)
    CHECK(i < g.ngaps, "dock: gap between the right slots found");
    companion_dock_drag_gap(&l, &g, &m, &client, i, 500);
    companion_dock_layout(&l, &m, &client, &g);
-   CHECK(l.slots[COMPANION_DOCK_RIGHT][0].size >= 495 && l.slots[COMPANION_DOCK_RIGHT][0].size <= 500
+   CHECK(l.slot[COMPANION_DOCK_RIGHT][0].size >= 495 && l.slot[COMPANION_DOCK_RIGHT][0].size <= 500
          && RY(g.pane[COMPANION_DOCK_CORE_INFO]) + RH(g.pane[COMPANION_DOCK_CORE_INFO]) == 720,
-         "dock: right split dragged (%d / %d)", l.slots[COMPANION_DOCK_RIGHT][0].size, l.slots[COMPANION_DOCK_RIGHT][1].size);
+         "dock: right split dragged (%d / %d)", l.slot[COMPANION_DOCK_RIGHT][0].size, l.slot[COMPANION_DOCK_RIGHT][1].size);
 
    /* Tatsuya79's layout by edits: Screenshots out of the group into a
     * slot above Title Screen, which comes out too; Boxart and Logo stay
@@ -1963,7 +2067,7 @@ static void test_dock_model(void)
    companion_dock_set_shown(&l, COMPANION_DOCK_CORE_INFO, false);
    CHECK(l.nslots[COMPANION_DOCK_RIGHT] == 4 && dock_slot_of(&l, COMPANION_DOCK_SCREENSHOT) == 0
          && dock_slot_of(&l, COMPANION_DOCK_TITLE) == 1 && dock_slot_of(&l, COMPANION_DOCK_BOXART) == 2
-         && l.slots[COMPANION_DOCK_RIGHT][2].n == 2 && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 3,
+         && l.slot[COMPANION_DOCK_RIGHT][2].n == 2 && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 3,
          "dock: split out and stacked (%d slots)", l.nslots[COMPANION_DOCK_RIGHT]);
    companion_dock_layout(&l, &m, &client, &g);
    CHECK(g.laid_out[COMPANION_DOCK_SCREENSHOT] && g.laid_out[COMPANION_DOCK_TITLE]
@@ -1987,8 +2091,8 @@ static void test_dock_model(void)
          && memcmp(back.area, l.area, sizeof(l.area)) == 0
          && memcmp(back.shown, l.shown, sizeof(l.shown)) == 0
          && back.side_size[COMPANION_DOCK_LEFT] == 340
-         && back.slots[COMPANION_DOCK_RIGHT][0].size == l.slots[COMPANION_DOCK_RIGHT][0].size
-         && back.slots[COMPANION_DOCK_RIGHT][2].n == 2
+         && back.slot[COMPANION_DOCK_RIGHT][0].size == l.slot[COMPANION_DOCK_RIGHT][0].size
+         && back.slot[COMPANION_DOCK_RIGHT][2].n == 2
          && companion_dock_raised(&back, COMPANION_DOCK_LOGO) == COMPANION_DOCK_BOXART,
          "dock: rows round trip is a fixed point");
    /* The rows Qt itself writes for that layout (from the persist test)
@@ -2004,8 +2108,14 @@ static void test_dock_model(void)
    strlcpy(settings->arrays.desktop_menu_dock_log,        "bottom,0,0,0,-,0,0", 64);
    CHECK(companion_dock_from_rows(settings, &back) && dock_slot_of(&back, COMPANION_DOCK_SCREENSHOT) == 0
          && dock_slot_of(&back, COMPANION_DOCK_TITLE) == 1 && !back.shown[COMPANION_DOCK_BOXART]
-         && back.side_size[COMPANION_DOCK_RIGHT] == 186 && back.slots[COMPANION_DOCK_RIGHT][0].size == 449,
+         && back.side_size[COMPANION_DOCK_RIGHT] == 186 && back.slot[COMPANION_DOCK_RIGHT][0].size == 449,
          "dock: Qt's rows for the layout read into it");
+   /* A hidden pane keeps the size it was last shown at. */
+   strlcpy(settings->arrays.desktop_menu_dock_core_info, "right,0,0,250,-,0,3", 64);
+   CHECK(companion_dock_from_rows(settings, &back), "dock: hidden row read");
+   companion_dock_to_rows(settings, &back);
+   CHECK(strncmp(settings->arrays.desktop_menu_dock_core_info, "right,0,0,250,", 14) == 0,
+         "dock: hidden pane keeps its size (%s)", settings->arrays.desktop_menu_dock_core_info);
 
    /* Drops: the middle of a pane tabs onto it, its thirds slot before
     * and after, the client's edge band a side's end, elsewhere floats. */
@@ -2044,14 +2154,14 @@ static void test_dock_model(void)
    companion_dock_raise(&l, COMPANION_DOCK_CORE_INFO);
    CHECK(companion_dock_raised(&l, COMPANION_DOCK_LOG) == COMPANION_DOCK_CORE_INFO, "dock: raise");
    companion_dock_place(&l, COMPANION_DOCK_CORE_INFO, COMPANION_DOCK_LEFT, 99);
-   CHECK(!companion_dock_is_tabbed(&l, COMPANION_DOCK_LOG) && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 3
+   CHECK(!companion_dock_is_tabbed(&l, COMPANION_DOCK_LOG) && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 4
          && companion_dock_find(&l, COMPANION_DOCK_CORE_INFO, &side, &idx) && side == COMPANION_DOCK_LEFT
          && companion_dock_raised(&l, COMPANION_DOCK_LOG) == COMPANION_DOCK_LOG,
          "dock: placed out of the group to the left's end");
    /* Moving a slot down its own side lands where asked. */
-   companion_dock_place(&l, COMPANION_DOCK_SEARCH, COMPANION_DOCK_LEFT, 3);
-   CHECK(dock_slot_of(&l, COMPANION_DOCK_SEARCH) == 2 && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 3
-         && dock_slot_of(&l, COMPANION_DOCK_PLAYLISTS) == 0, "dock: moved down its own side (%d)", dock_slot_of(&l, COMPANION_DOCK_SEARCH));
+   companion_dock_place(&l, COMPANION_DOCK_SEARCH, COMPANION_DOCK_LEFT, 4);
+   CHECK(dock_slot_of(&l, COMPANION_DOCK_SEARCH) == 3 && dock_slot_of(&l, COMPANION_DOCK_CORE_INFO) == 4
+         && dock_slot_of(&l, COMPANION_DOCK_SHORTCUTS) == 0, "dock: moved down its own side (%d)", dock_slot_of(&l, COMPANION_DOCK_SEARCH));
 
    /* A side whose panes are all hidden takes no room. */
    companion_dock_default(&l);
@@ -2064,6 +2174,23 @@ static void test_dock_model(void)
    companion_dock_default(&l);
    companion_dock_layout(&l, &m, &client, &g);
    CHECK(RW(g.content) >= 60 && RH(g.content) >= 60, "dock: tiny client keeps the content (%dx%d)", RW(g.content), RH(g.content));
+   /* An unsized Shortcuts slot keeps the backend's one-row height on
+    * any column height; the rest share what is left. */
+   client.dims = VIDEO_SCALE_PACK(1280, 720);
+   m.def_shortcuts = 90;
+   companion_dock_default(&l);
+   companion_dock_layout(&l, &m, &client, &g);
+   CHECK(RH(g.strip[COMPANION_DOCK_SHORTCUTS]) + RH(g.pane[COMPANION_DOCK_SHORTCUTS]) == 90,
+         "dock: Shortcuts keeps one row at 720 (%d)",
+         RH(g.strip[COMPANION_DOCK_SHORTCUTS]) + RH(g.pane[COMPANION_DOCK_SHORTCUTS]));
+   client.dims = VIDEO_SCALE_PACK(1280, 1400);
+   companion_dock_default(&l);
+   companion_dock_layout(&l, &m, &client, &g);
+   CHECK(RH(g.strip[COMPANION_DOCK_SHORTCUTS]) + RH(g.pane[COMPANION_DOCK_SHORTCUTS]) == 90
+         && RH(g.pane[COMPANION_DOCK_SEARCH]) > 300,
+         "dock: Shortcuts keeps one row at 1400 (%d)",
+         RH(g.strip[COMPANION_DOCK_SHORTCUTS]) + RH(g.pane[COMPANION_DOCK_SHORTCUTS]));
+   m.def_shortcuts = 0;
    settings->bools.desktop_menu_save_dock_positions = false;
 }
 
@@ -2189,6 +2316,191 @@ static void test_bulk_add_matches_pushes(void)
    companion_core_free(c);
 }
 
+/* --- search and delete --------------------------------------------------- */
+
+static int  delete_told;
+static bool delete_told_ok;
+static char delete_told_path[512];
+
+static void on_delete_finished(void *ud, const char *path, bool ok)
+{
+   (void)ud;
+   delete_told++;
+   delete_told_ok = ok;
+   strlcpy(delete_told_path, path, sizeof(delete_told_path));
+}
+
+static companion_core_t *make_core_delete(void)
+{
+   companion_callbacks_t cb;
+   memset(&cb, 0, sizeof(cb));
+   cb.on_browse_changed  = on_browse_changed;
+   cb.on_delete_finished = on_delete_finished;
+   return companion_core_new(&cb, NULL);
+}
+
+static bool wait_delete(companion_core_t *core, int before)
+{
+   int i;
+   for (i = 0; i < 200000 && delete_told == before; i++)
+   {
+      companion_core_iterate(core, 1000);
+      if (delete_told == before)
+         sleep_briefly_ms(100000);
+   }
+   return delete_told != before;
+}
+
+/* The landed listing holds a row named @name. */
+static bool browse_has(companion_core_t *c, const char *name)
+{
+   size_t i, n = companion_core_browse_count(c);
+   for (i = 0; i < n; i++)
+      if (string_is_equal(companion_core_browse_name(c, i), name))
+         return true;
+   return false;
+}
+
+static void test_browser_search(void)
+{
+   companion_core_t *c = make_core();
+   char base[512], p[512];
+   size_t i, n;
+   fixture(base, sizeof(base), "search");
+   mkdirp(base);
+   snprintf(p, sizeof(p), "%s/Sub", base);        mkdirp(p);
+   snprintf(p, sizeof(p), "%s/Sub/Deeper", base); mkdirp(p);
+   snprintf(p, sizeof(p), "%s/Alpha.NES", base);  writef(p, "a");
+   snprintf(p, sizeof(p), "%s/Sub/beta.sfc", base); writef(p, "b");
+   snprintf(p, sizeof(p), "%s/Sub/Deeper/Alpha Two.gb", base); writef(p, "c");
+   /* katakana, and a Latin-1 capital */
+   snprintf(p, sizeof(p), "%s/\xe3\x82\xac\xe3\x83\xb3\xe3\x83\x80\xe3\x83\xa0.txt", base); writef(p, "k");
+   snprintf(p, sizeof(p), "%s/\xc3\x89" "cole.txt", base); writef(p, "e");
+#ifndef _WIN32
+   /* a loop back to the top: followed, the walk would never end */
+   snprintf(p, sizeof(p), "%s/Sub/loop", base);
+   CHECK(symlink("..", p) == 0, "loop link made");
+#endif
+   CHECK(companion_core_browse_open(c, base), "open");
+   CHECK(wait_browse(c), "listing lands");
+   CHECK(!companion_core_browse_is_search(c), "a folder's listing is no search");
+
+   CHECK(companion_core_browse_search(c, "alpha"), "search");
+   CHECK(wait_browse(c), "search lands");
+   CHECK(companion_core_browse_is_search(c), "a search's listing says so");
+   n = companion_core_browse_count(c);
+   CHECK(n == 2, "case folded, both folders deep, no parent row: %u rows", (unsigned)n);
+   CHECK(browse_has(c, "Alpha.NES") && browse_has(c, "Alpha Two.gb"), "the two matches");
+   for (i = 0; i < n; i++)
+      CHECK(!strstr(companion_core_browse_path(c, i), "/loop/"), "nothing through the link: %s",
+            companion_core_browse_path(c, i));
+   CHECK(string_is_equal(companion_core_browse_dir(c), base), "the search keeps its folder");
+
+   CHECK(companion_core_browse_search(c, "  ALPHA   two "), "two words");
+   CHECK(wait_browse(c), "lands");
+   CHECK(companion_core_browse_count(c) == 1 && browse_has(c, "Alpha Two.gb"), "every word must be there");
+
+   CHECK(companion_core_browse_search(c, "\xe3\x81\x8c\xe3\x82\x93\xe3\x81\xa0\xe3\x82\x80"), "hiragana");
+   CHECK(wait_browse(c), "lands");
+   CHECK(companion_core_browse_count(c) == 1, "hiragana finds the katakana name");
+
+   CHECK(companion_core_browse_search(c, "\xc3\xa9" "COLE"), "small e acute");
+   CHECK(wait_browse(c), "lands");
+   CHECK(companion_core_browse_count(c) == 1, "Latin-1 case folded");
+
+   CHECK(companion_core_browse_search(c, "sub"), "a folder's name");
+   CHECK(wait_browse(c), "lands");
+   CHECK(companion_core_browse_count(c) == 1 && companion_core_browse_is_dir(c, 0), "the folder, as a folder");
+
+   /* superseded: only the later search lands */
+   browse_changed = 0;
+   CHECK(companion_core_browse_search(c, "alpha"), "search one");
+   CHECK(companion_core_browse_search(c, "beta"), "search two right after");
+   CHECK(wait_browse(c), "lands");
+   sleep_briefly_ms(20000000);
+   companion_core_iterate(c, 1000);
+   CHECK(browse_changed == 1, "the superseded search never delivered (%d)", browse_changed);
+   CHECK(companion_core_browse_count(c) == 1 && browse_has(c, "beta.sfc"), "the later one");
+
+   /* asked for before the folder just opened has landed: that folder */
+   CHECK(companion_core_browse_search(c, ""), "cleared");
+   CHECK(wait_browse(c), "lands");
+   snprintf(p, sizeof(p), "%s/Sub", base);
+   CHECK(companion_core_browse_open(c, p), "open Sub");
+   CHECK(companion_core_browse_search(c, "alpha"), "search right after");
+   CHECK(wait_browse(c), "lands");
+   CHECK(string_is_equal(companion_core_browse_dir(c), p), "in the folder just opened");
+   CHECK(companion_core_browse_count(c) == 1 && browse_has(c, "Alpha Two.gb"),
+         "only what is under it");
+   CHECK(companion_core_browse_open(c, base), "back");
+
+   CHECK(companion_core_browse_search(c, ""), "cleared");
+   CHECK(wait_browse(c), "lands");
+   CHECK(!companion_core_browse_is_search(c), "the folder as it is again");
+   CHECK(browse_has(c, "..") && browse_has(c, "Sub") && browse_has(c, "Alpha.NES"), "with its parent row");
+   companion_core_free(c);
+}
+
+static void test_browser_delete(void)
+{
+   companion_core_t *c = make_core_delete();
+   char base[512], out[512], p[512], q[512];
+   int before;
+   fixture(base, sizeof(base), "del");
+   fixture(out,  sizeof(out),  "del_out");
+   mkdirp(out);
+   snprintf(p, sizeof(p), "%s/precious.txt", out); writef(p, "keep");
+   mkdirp(base);
+   snprintf(p, sizeof(p), "%s/x", base);           mkdirp(p);
+   snprintf(p, sizeof(p), "%s/x/y", base);         mkdirp(p);
+   snprintf(p, sizeof(p), "%s/x/y/z.txt", base);   writef(p, "z");
+   snprintf(p, sizeof(p), "%s/x/.hidden", base);   writef(p, "h");
+   snprintf(p, sizeof(p), "%s/keep.txt", base);    writef(p, "k");
+#ifndef _WIN32
+   /* links out of the folder, to a folder and to a file */
+   snprintf(p, sizeof(p), "%s/x/outdir", base);
+   CHECK(symlink(out, p) == 0, "folder link made");
+   snprintf(p, sizeof(p), "%s/x/outfile", base);
+   snprintf(q, sizeof(q), "%s/precious.txt", out);
+   CHECK(symlink(q, p) == 0, "file link made");
+#endif
+   CHECK(companion_core_browse_open(c, base), "open");
+   CHECK(wait_browse(c), "listing lands");
+
+   before = delete_told;
+   snprintf(p, sizeof(p), "%s/x", base);
+   CHECK(companion_core_browse_delete(c, p), "delete a folder");
+   CHECK(wait_delete(c, before), "told it finished");
+   CHECK(delete_told_ok && string_is_equal(delete_told_path, p), "told it went through, for that path");
+   CHECK(!path_is_valid(p), "the folder and everything in it are gone");
+   snprintf(q, sizeof(q), "%s/precious.txt", out);
+   CHECK(file_is(q, "keep"), "what a link pointed to outside it is not");
+   snprintf(q, sizeof(q), "%s/keep.txt", base);
+   CHECK(file_is(q, "k"), "nor is its neighbour");
+   CHECK(companion_core_browse_count(c) == 2 && browse_has(c, "keep.txt"), "the folder is listed again");
+
+#ifndef _WIN32
+   {
+      struct stat st;
+      snprintf(p, sizeof(p), "%s/link", base);
+      CHECK(symlink(out, p) == 0, "a link in the listing");
+      before = delete_told;
+      CHECK(companion_core_browse_delete(c, p), "delete the link");
+      CHECK(wait_delete(c, before) && delete_told_ok, "told it went through");
+      CHECK(lstat(p, &st) != 0, "the link is gone");
+      snprintf(q, sizeof(q), "%s/precious.txt", out);
+      CHECK(file_is(q, "keep"), "what it pointed to is not");
+   }
+#endif
+
+   before = delete_told;
+   snprintf(p, sizeof(p), "%s/never-there", base);
+   CHECK(companion_core_browse_delete(c, p), "a missing path is still asked for");
+   CHECK(wait_delete(c, before) && !delete_told_ok, "and told it failed");
+   CHECK(!companion_core_browse_delete(c, "/"), "a file system's root is refused");
+   companion_core_free(c);
+}
+
 int main(void)
 {
    setup();
@@ -2205,6 +2517,8 @@ int main(void)
    test_thumbnail_download();
 #endif
    test_browser();
+   test_browser_search();
+   test_browser_delete();
    test_browser_sort();
    test_sort_without_metadata();
    test_sort_then_folders_only();
