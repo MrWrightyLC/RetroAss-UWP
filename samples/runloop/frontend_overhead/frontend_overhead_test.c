@@ -111,6 +111,7 @@
 #include "../../../frontend/frontend_driver.h"
 #include "../../../gfx/video_driver.h"
 #include "../../../audio/audio_driver.h"
+#include "../../../camera/camera_driver.h"
 #include "../../../input/input_driver.h"
 #include "../../../input/input_registry.h"
 #include "../../../input/input_remapping.h"
@@ -184,6 +185,22 @@ static void fast_forward(bool on)
    }
    command_event(CMD_EVENT_SET_FRAME_LIMIT, NULL);
 }
+
+#ifdef HAVE_CHEEVOS
+/* Hardcore as the frontend sees it: the real answer while this is
+ * negative, else this. Linked over the real function with --wrap
+ * (see build.sh), so a lane can begin and end hardcore with no
+ * achievements server. */
+static int hardcore_forced = -1;
+bool __real_rcheevos_hardcore_active(void);
+bool __wrap_rcheevos_hardcore_active(void);
+bool __wrap_rcheevos_hardcore_active(void)
+{
+   if (hardcore_forced < 0)
+      return __real_rcheevos_hardcore_active();
+   return hardcore_forced != 0;
+}
+#endif
 
 /* Heap counting by glibc interposition, as the threaded-video harness
  * does it; only where that works and no allocator sanitizer is in the
@@ -9383,14 +9400,66 @@ static void lane_av_info_frame_limit(void)
             " from it\n");
 }
 
+/* A fast-forward ratio below 1x is slow motion, which hardcore does
+ * not allow. Hardcore begins in the background (the game's
+ * achievements load after the core), so a fast-forward can already be
+ * running at 0.5x when it does: the limit is lifted then, without the
+ * fast-forward being engaged again, and put back when hardcore ends. */
+static void lane_hardcore_slow_fast_forward(void)
+{
+#ifdef HAVE_CHEEVOS
+   settings_t *settings           = config_get_ptr();
+   runloop_state_t *runloop_st    = runloop_state_get_ptr();
+   video_driver_state_t *video_st = video_state_get_ptr();
+   float ratio                    = settings->floats.fastforward_ratio;
+   float fps                      = (float)video_st->av_info.timing.fps;
+   retro_time_t slow              = (retro_time_t)roundf(
+         1000000.0f / (fps * 0.5f));
+   unsigned had                   = failures;
+
+   settings->floats.fastforward_ratio = 0.5f;
+   hardcore_forced                    = 0;
+   fast_forward(true);
+   run_frames(2);
+   CHECK(runloop_st->frame_limit_minimum_time == slow,
+         "hardcore fast-forward: outside hardcore, 0.5x is not limited"
+         " to half speed");
+
+   hardcore_forced = 1;
+   run_frames(2);
+   CHECK(runloop_st->frame_limit_minimum_time == 0,
+         "hardcore fast-forward: a 0.5x fast-forward running when"
+         " hardcore began kept running at half speed");
+
+   fast_forward(false);
+   fast_forward(true);
+   CHECK(runloop_st->frame_limit_minimum_time == 0,
+         "hardcore fast-forward: 0.5x engaged under hardcore is limited");
+
+   hardcore_forced = 0;
+   run_frames(2);
+   CHECK(runloop_st->frame_limit_minimum_time == slow,
+         "hardcore fast-forward: 0.5x was not put back when hardcore"
+         " ended");
+
+   fast_forward(false);
+   hardcore_forced                    = -1;
+   settings->floats.fastforward_ratio = ratio;
+   command_event(CMD_EVENT_SET_FRAME_LIMIT, NULL);
+   run_frames(2);
+   if (failures == had)
+      printf("[pass] hardcore fast-forward: a ratio below 1x is lifted"
+            " while hardcore holds, from whenever it begins\n");
+#endif
+}
+
 static void lane_sensor_snapshot_idle(void)
 {
    input_driver_state_t *input_st = input_state_get_ptr();
    unsigned had                   = failures;
-   float gyro[3], accel[3], rest[3];
-   unsigned n0, n1, n2, n3, n4;
+   const float *v;
+   unsigned n0, n1, n2, n3, n4, n5, i;
 
-   input_driver_set_shader_uses_sensors(false);
    run_loop_frames(3);
    n0 = input_st->sensor_snap.published;
    run_loop_frames(20);
@@ -9398,24 +9467,57 @@ static void lane_sensor_snapshot_idle(void)
    CHECK(n1 == n0,
          "sensor snapshot: with no shader reading sensors the poll still publishes one");
 
-   input_driver_set_shader_uses_sensors(true);
+   input_driver_shader_sensors_ref();
    run_loop_frames(10);
    n2 = input_st->sensor_snap.published;
    CHECK(n2 >= n1 + 10,
          "sensor snapshot: with a shader reading sensors it is not published every poll");
 
-   input_driver_set_shader_uses_sensors(false);
+   /* A shader swap builds the new chain before it frees the old one. */
+   input_driver_shader_sensors_ref();
+   input_driver_shader_sensors_unref();
+
+   /* A frame's borrows are of one publication, the next frame's of the
+    * newest, the poll publishing in between. */
+   v = input_driver_sensor_snapshot_borrow(1000);
    run_loop_frames(3);
+   CHECK(v == input_driver_sensor_snapshot_borrow(1000),
+         "sensor snapshot: a second borrow within a frame moved on");
+   CHECK(v != input_driver_sensor_snapshot_borrow(1001),
+         "sensor snapshot: the next frame did not take the newest");
+
+   run_loop_frames(10);
    n3 = input_st->sensor_snap.published;
-   run_loop_frames(20);
+   CHECK(n3 >= n2 + 10,
+         "sensor snapshot: freeing one of two shaders reading sensors stopped the publish");
+
+   input_driver_shader_sensors_unref();
+   run_loop_frames(3);
    n4 = input_st->sensor_snap.published;
-   CHECK(n3 == n2 + 1 && n4 == n3,
+   run_loop_frames(20);
+   n5 = input_st->sensor_snap.published;
+   CHECK(n4 == n3 + 1 && n5 == n4,
          "sensor snapshot: after the shader went, noughts were not published once and then nothing");
-   gyro[0] = accel[0] = 1.0f;
-   input_driver_read_sensor_snapshot(gyro, accel, rest);
-   CHECK(   gyro[0]  == 0.0f && gyro[1]  == 0.0f && gyro[2]  == 0.0f
-         && accel[0] == 0.0f && accel[1] == 0.0f && accel[2] == 0.0f,
+   v = input_driver_sensor_snapshot_borrow(2000);
+   for (i = INPUT_SENSOR_SNAP_GYRO; i < INPUT_SENSOR_SNAP_REST && v[i] == 0.0f; i++);
+   CHECK(i == INPUT_SENSOR_SNAP_REST,
          "sensor snapshot: what is left published is not noughts");
+   CHECK(v == input_driver_sensor_snapshot_borrow(2001),
+         "sensor snapshot: with nothing new a borrow moved slot");
+
+   /* A driver's count of its chain's readers, brought to each size */
+   {
+      unsigned counted = 0, k;
+      static const unsigned want[4] = { 2, 3, 1, 0 };
+      for (k = 0; k < 4; k++)
+      {
+         input_driver_shader_sensors_sync(&counted, want[k]);
+         CHECK(   counted == want[k]
+               && retro_atomic_load_acquire_int(
+                  &input_st->shader_sensor_readers) == (int)want[k],
+               "sensor snapshot: a driver's count was not brought to its chain's");
+      }
+   }
 
    if (failures == had)
       printf("[pass] sensor snapshot: published every poll while a shader"
@@ -11208,6 +11310,7 @@ static const struct instance_row instance_rows[] = {
    INSTANCE_MAIN_BODY("sensor_set"),
    INSTANCE_MAIN_BODY("sensor_get"),
    INSTANCE_MAIN_BODY("led"),
+   INSTANCE_MAIN_BODY("perf_register"),
 #ifdef HAVE_THREADS
    /* called only on the audio thread */
    { "audio_callback", HARNESS_ENTRY_audio_callback, NULL,
@@ -11251,7 +11354,8 @@ static const struct instance_row instance_rows[] = {
    INSTANCE_COPY_BODY("rumble"),
    INSTANCE_COPY_BODY("sensor_set"),
    INSTANCE_COPY_BODY("sensor_get"),
-   INSTANCE_COPY_BODY("led")
+   INSTANCE_COPY_BODY("led"),
+   INSTANCE_COPY_BODY("perf_register")
 #endif
 };
 
@@ -11596,6 +11700,12 @@ static void lane_core_instances(void)
    audio_driver_t saved_audio = audio_null;
    void (*audio_callback)(void);
 #endif
+#ifdef CORE_INSTANCE_HAVE_SHADOW
+   struct retro_perf_counter *main_ctr;
+   struct retro_perf_counter *copy_ctr;
+   struct retro_perf_counter *late_ctr;
+   void (*perf_register_late)(void);
+#endif
 
    /* read now: the image goes with the unload */
    core = dlopen(core_path_g, RTLD_NOW | RTLD_NOLOAD);
@@ -11758,6 +11868,12 @@ static void lane_core_instances(void)
          "core instances: the background save did not finish");
 
 #ifdef CORE_INSTANCE_HAVE_SHADOW
+   main_ctr = (struct retro_perf_counter*)dlsym(runloop_st->lib_handle,
+         "harness_perf_counter");
+   CHECK(retro_get_perf_count_libretro() == 1
+         && retro_get_perf_counter_libretro()[0] == main_ctr,
+         "core instances: the main image's perf counter is not listed");
+
    /* run-ahead's second instance, from its attach to its destroy */
    runahead_clear_variables(runloop_st);
    runloop_st->flags &= ~RUNLOOP_FLAG_INPUT_IS_DIRTY;
@@ -11770,6 +11886,60 @@ static void lane_core_instances(void)
          && instance_read_image(INSTANCE_COPY,
             runloop_st->secondary_lib_handle),
          "core instances: run-ahead's second instance did not attach");
+   copy_ctr = runloop_st->secondary_lib_handle
+      ? (struct retro_perf_counter*)dlsym(runloop_st->secondary_lib_handle,
+            "harness_perf_counter")
+      : NULL;
+   CHECK(retro_get_perf_count_libretro() == 2
+         && retro_get_perf_counter_libretro()[0] == main_ctr
+         && retro_get_perf_counter_libretro()[1] == copy_ctr,
+         "core instances: the copy's perf counter is not listed");
+   /* registered after the copy's: the release has one to keep past it */
+   late_ctr           = (struct retro_perf_counter*)dlsym(
+         runloop_st->lib_handle, "harness_perf_counter_late");
+   perf_register_late = (void (*)(void))dlsym(runloop_st->lib_handle,
+         "harness_core_perf_register_late");
+   if (perf_register_late)
+      perf_register_late();
+   CHECK(late_ctr && perf_register_late
+         && retro_get_perf_count_libretro() == 3
+         && retro_get_perf_counter_libretro()[0] == main_ctr
+         && retro_get_perf_counter_libretro()[1] == copy_ctr
+         && retro_get_perf_counter_libretro()[2] == late_ctr,
+         "core instances: the main image's later perf counter is not listed");
+   if (runloop_st->secondary_lib_handle)
+   {
+      void *copy = runloop_st->secondary_lib_handle;
+      bool *main_camera_given;
+      bool *copy_camera_given;
+      bool *main_location_given;
+      bool *copy_location_given;
+      retro_camera_lifetime_status_t main_camera_initialized;
+      retro_location_lifetime_status_t main_location_initialized;
+
+      CHECK(   (main_camera_given = (bool*)dlsym(runloop_st->lib_handle,
+                  "harness_camera_given"))
+            && (copy_camera_given = (bool*)dlsym(copy,
+                  "harness_camera_given"))
+            && *main_camera_given && !*copy_camera_given,
+            "core instances: the copy was given the camera");
+      CHECK(   (main_camera_initialized = (retro_camera_lifetime_status_t)
+                  dlsym(runloop_st->lib_handle, "harness_camera_initialized"))
+            && camera_state_get_ptr()->cb.initialized
+                  == main_camera_initialized,
+            "core instances: the copy took the camera callbacks");
+      CHECK(   (main_location_given = (bool*)dlsym(runloop_st->lib_handle,
+                  "harness_location_given"))
+            && (copy_location_given = (bool*)dlsym(copy,
+                  "harness_location_given"))
+            && *main_location_given && !*copy_location_given,
+            "core instances: the copy was given location");
+      CHECK(   (main_location_initialized = (retro_location_lifetime_status_t)
+                  dlsym(runloop_st->lib_handle, "harness_location_initialized"))
+            && runloop_st->system.location_cb.initialized
+                  == main_location_initialized,
+            "core instances: the copy took the location callbacks");
+   }
    run_loop_frames(10);
    input_keyboard_event(true, RETROK_a, 'a', 0, RETRO_DEVICE_KEYBOARD);
    input_keyboard_event(false, RETROK_a, 0, 0, RETRO_DEVICE_KEYBOARD);
@@ -11777,7 +11947,24 @@ static void lane_core_instances(void)
    settings->bools.run_ahead_secondary_instance = saved_second;
    settings->bools.run_ahead_hide_warnings      = saved_hide;
    settings->uints.run_ahead_frames             = saved_frames;
+#ifdef HAVE_MENU
+   menu_state_get_ptr()->flags &= ~MENU_ST_FLAG_ENTRIES_NEED_REFRESH;
+#endif
    runahead_secondary_core_destroy(runloop_st);
+#ifdef HAVE_MENU
+   CHECK(menu_state_get_ptr()->flags & MENU_ST_FLAG_ENTRIES_NEED_REFRESH,
+         "core instances: the menu was not told its perf counter entries"
+         " moved");
+#endif
+   CHECK(   retro_get_perf_counter_libretro()[0] == main_ctr
+         && retro_get_perf_counter_libretro()[1] != copy_ctr,
+         "core instances: the closed copy's perf counter is still listed");
+   CHECK(   retro_get_perf_count_libretro() == 2
+         && retro_get_perf_counter_libretro()[1] == late_ctr,
+         "core instances: the counter registered after the copy's was not"
+         " kept");
+   CHECK(!retro_get_perf_counter_libretro()[2],
+         "core instances: the entry the release left is not NULL");
 #endif
 
    /* the core closes a frame or more later, as a staged load does */
@@ -12051,6 +12238,7 @@ int main(int argc, char *argv[])
       lane_joypad_reinit();
       lane_av_info_keeps_audio();
       lane_av_info_frame_limit();
+      lane_hardcore_slow_fast_forward();
    }
 
    /* the instance lane has unloaded the core */

@@ -2025,7 +2025,7 @@ XMB_NOINLINE static void xmb_render_messagebox_internal(
                   0,
                   1,
                   col,
-                  xmb->shadow_offset / 2,
+                  xmb->shadow_offset,
                   mymat);
             gfx_display_set_alpha(col, 0.5f);
          }
@@ -2145,18 +2145,18 @@ static void xmb_update_dynamic_wallpaper(xmb_handle_t *xmb, bool reset)
          {
             xmb_context_bg_destroy(xmb);
 
-            if (!gfx_surface_submit_file(gfx_surface_still(&xmb->textures.bg,
-                  gfx_display_texture_filter()),
+            if (!menu_display_submit_wallpaper_file(gfx_surface_still(
+                  &xmb->textures.bg, gfx_display_texture_filter()),
                   path, gfx_surface_wants_rgba()))
                task_push_image_load(path,
                      gfx_surface_wants_rgba(), 0,
-                     0,
+                     menu_display_wallpaper_cap(),
                      menu_display_handle_wallpaper_upload, NULL);
          }
          else
             task_push_image_load(path,
                   gfx_surface_wants_rgba(), 0,
-                  0,
+                  menu_display_wallpaper_cap(),
                   menu_display_handle_wallpaper_upload, NULL);
 
          free(xmb->bg_file_path);
@@ -6203,7 +6203,7 @@ XMB_NOINLINE static int xmb_draw_item(
             0,
             scale_factor,
             &color[0],
-            xmb->shadow_offset / 2,
+            xmb->shadow_offset,
             ctx->mymat);
    }
 
@@ -6282,7 +6282,7 @@ XMB_NOINLINE static int xmb_draw_item(
                (entry.flags & MENU_ENTRY_FLAG_CHECKED) ? 0 : M_PI,
                0.5f,
                &color[0],
-               xmb->shadow_offset / 2,
+               xmb->shadow_offset,
                ctx->mymat);
       }
       else if (xmb->assets_missing)
@@ -6903,7 +6903,7 @@ static void xmb_layout_common(xmb_handle_t *xmb, float scale_factor, unsigned ne
    xmb->items_passive_alpha      = 0.75f;
 
    xmb->shadow_offset            = 4.0f           * scale_factor;
-   if (xmb->shadow_offset < 1.0)
+   if (xmb->shadow_offset < 2.0)
       xmb->shadow_offset         = 1.0f;
    if (xmb->shadow_offset > 2.0)
       xmb->shadow_offset         = 2.0f;
@@ -8356,6 +8356,7 @@ XMB_NOINLINE static void xmb_draw_bg(
       unsigned menu_shader_pipeline,
       unsigned xmb_color_theme,
       float menu_wallpaper_opacity,
+      float ribbon_opacity,
       bool libretro_running,
       bool bloom,
       bool particles,
@@ -8417,6 +8418,7 @@ XMB_NOINLINE static void xmb_draw_bg(
    {
       gfx_display_mesh_draw_t md;
       const gfx_display_mesh_t *mesh = gfx_display_mesh_fullscreen();
+      float effect_alpha = draw.color[3];
 
       md.vertex_count = 0;
       md.program      = GFX_MESH_PROGRAM_EFFECT;
@@ -8425,6 +8427,9 @@ XMB_NOINLINE static void xmb_draw_bg(
       switch (menu_shader_pipeline)
       {
          case XMB_SHADER_PIPELINE_RIBBON:
+            /* Nothing to draw, nor to glow, at no opacity */
+            if (ribbon_opacity <= 0.0f)
+               break;
             md.effect  = effects[XMB_EFFECT_RIBBON];
             mesh       = ribbon_mesh;
             /* The dust follows the sheet in the mesh */
@@ -8457,7 +8462,10 @@ XMB_NOINLINE static void xmb_draw_bg(
       md.color   = draw.color;
       md.texture = draw.texture;
       md.bloom   = bloom;
+      if (menu_shader_pipeline == XMB_SHADER_PIPELINE_RIBBON)
+         gfx_display_set_alpha(md.color, effect_alpha * ribbon_opacity);
       gfx_display_mesh_draw(p_disp, userdata, video_dims, mesh, &md);
+      gfx_display_set_alpha(md.color, effect_alpha);
    }
 #endif
 
@@ -8549,7 +8557,7 @@ static void xmb_draw_no_thumbnail_available(
                0,
                1,
                &color[0],
-               xmb->shadow_offset / 2,
+               xmb->shadow_offset,
                mymat);
       gfx_display_blend_end(dispctx, userdata);
    }
@@ -9171,6 +9179,7 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
             menu_shader_pipeline,
             color_theme,
             MIN(xmb->alpha, menu_wallpaper_opacity),
+            video_info->xmb_ribbon_opacity,
             libretro_running,
             (video_info->menu.flags
              & VIDEO_MENU_FLAG_XMB_RIBBON_BLOOM_ENABLE) != 0,
@@ -9354,7 +9363,7 @@ static void xmb_frame(void *data, video_frame_info_t *video_info)
                0,
                0.5f,
                &xmb_item_color[0],
-               xmb->shadow_offset / 2,
+               xmb->shadow_offset,
                &mymat);
       }
    }

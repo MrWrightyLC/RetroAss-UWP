@@ -44,6 +44,7 @@
 #include "../input/input_types.h"
 
 #include "video_defines.h"
+#include "video_hdr_metadata.h"
 #include "video_views.h"
 #include "video_windows.h"
 
@@ -659,6 +660,7 @@ typedef struct video_frame_info
    float font_msg_color_g;
    float font_msg_color_b;
    float xmb_alpha_factor;
+   float xmb_ribbon_opacity;
 
    struct
    {
@@ -793,6 +795,7 @@ typedef struct video_frame_info
    bool overlay_behind_menu;
    bool scan_subframes;
    bool shader_active;
+   bool media_shader_active;
    /* Ask the driver to keep a copy of what this frame put on screen,
     * so a later poke->present_last() can show it again without
     * re-rendering. Off unless a presenter is going to repeat frames. */
@@ -1838,11 +1841,33 @@ typedef struct video_window_bounds
 
 /* A screen's own window's layout, as its renderer last published it;
  * generation 0 for none */
+/* What a window's layout was laid out from: its frame's parameters,
+ * screens and size, and the generation of the frame's core map */
+typedef struct video_window_layout_key
+{
+   float single_aspect;
+   unsigned core_gen;
+   unsigned screens;
+   unsigned dims;
+   unsigned stereo_mode;
+   unsigned screen_layout;
+   unsigned rotation;
+   bool stretch;
+   bool swap_eyes;
+   bool scale_integer;
+} video_window_layout_key_t;
+
 typedef struct video_window_layout
 {
    video_views_layout_t layout;
    video_views_map_t core_map;
    video_window_bounds_t bounds;
+   /* The frame's core map taken into core_map this lend, or NULL */
+   const video_views_map_t *core_lent;
+   /* layout's, while key_valid; core_map is of core_gen while
+    * core_valid */
+   video_window_layout_key_t key;
+   unsigned core_gen;
    unsigned core_dims;
    unsigned window_dims;
    /* The display it was drawn on */
@@ -1852,6 +1877,8 @@ typedef struct video_window_layout
    unsigned generation;
    /* It had the keyboard focus */
    bool focused;
+   bool key_valid;
+   bool core_valid;
 } video_window_layout_t;
 
 /* One window's published layouts, handed over by index as the window
@@ -2079,6 +2106,8 @@ typedef struct
     * copy. Written on the main thread at overlay load, read on
     * whichever thread scales the viewport. */
    retro_atomic_int_t overlay_vp_seq;
+   /* video_driver_set_overlay_on_touch_screen()'s, for the input driver */
+   retro_atomic_int_t overlay_touch_screen;
 
    retro_atomic_int_t overlay_vp_bits[4];
 #endif
@@ -2242,14 +2271,41 @@ typedef struct
     * video_driver_frame() writes them on the main thread; the video
     * thread's redraw of the cached frame only reads them. */
    video_views_map_t views;
+   /* Split Frame Into Screens' map for a core without one, from its
+    * last frame */
+   video_views_map_t views_split;
    video_views_map_t views_core;
    video_views_map_t views_frame;
    video_views_layout_t views_layout;
+   /* What views_layout was laid out from, main thread: the parameters
+    * (map pointing at views_core, custom_vp at views_layout_custom) and
+    * views_core's generation */
+   video_views_layout_params_t views_layout_key;
+   video_views_rect_t views_layout_custom;
+   /* What the map in use (views or views_split) last snapshotted from */
+   const video_views_map_t *views_snap_map;
+   float views_split_aspect;
    unsigned views_frame_dims;
+   /* Bumped whenever views or views_split changes, and views_core_gen
+    * whenever views_core does; main thread */
+   unsigned views_gen;
+   unsigned views_core_gen;
+   unsigned views_layout_gen;
+   unsigned views_snap_gen;
+   unsigned views_snap_core;
+   unsigned views_snap_dims;
+   unsigned views_split_mode;
+   unsigned views_split_gap;
+   unsigned views_split_core;
    /* The view count the driver instance was last told. */
    unsigned views_driver_count;
    /* The status video_driver_views_status_changed() last saw. */
    unsigned views_status_seen;
+   /* The keys above hold: the snapshot's, the split's, the layout's */
+   bool views_snap_valid;
+   bool views_snap_ok;
+   bool views_split_valid;
+   bool views_layout_valid;
    bool views_presented;
    /* The driver drew frames with the map whole
     * (GFX_CTX_FLAGS_VIDEO_VIEWS_FALLBACK), so touch, overlays and the
@@ -2306,7 +2362,8 @@ typedef struct
    /* When a UI layer's window was first wanted and had not shown; 0
     * for none */
    retro_time_t windows_ui_asked;
-   /* The Presentation's display windows_ui_asked counts for */
+   /* The Presentation's display windows_ui_asked counts for, or a
+    * desktop screen window's (VIDEO_WINDOWS_UI_WINDOW_KEY()) */
    unsigned windows_ui_display;
    /* The last video_driver_window_generation(); never reset, so a
     * replacement window never reuses one. */
@@ -2343,6 +2400,15 @@ typedef struct
    video_windows_blank_t windows_blank;
 #endif
 #endif
+   /* The main window's HDR values as its driver was given them, its
+    * display's video_hdr_display_state then, and whether a core's HDR
+    * frames hold the mode; app thread */
+   video_hdr_values_t hdr_main;
+   unsigned hdr_main_cap;
+   /* Set where the driver asked for hdr_main: it has an HDR path */
+   retro_atomic_int_t hdr_main_read;
+   bool hdr_main_set;
+   bool hdr_main_held;
 } video_driver_state_t;
 
 typedef struct video_frame_delay_auto
@@ -2609,7 +2675,18 @@ void video_driver_show_mouse(bool state);
 #ifdef HAVE_OVERLAY
 bool video_driver_get_overlay_interface(
       const video_overlay_interface_t **iface, void **iface_data);
+/* Whether placement can put the overlay on a built-in touch panel
+ * (VIDEO_WINDOW_UI_OVERLAY): the windows driver is up on a platform
+ * that places (VIDEO_WINDOWS_PLACED). */
+bool video_driver_overlay_has_touch_screen(void);
 #endif
+/* The overlay is drawn across a touch panel this frame, or no longer
+ * is: said by placement for a screen window's UI layer
+ * (VIDEO_WINDOW_UI_OVERLAY). */
+void video_driver_set_overlay_on_touch_screen(bool on);
+/* Whether the overlay is on the driver's own touch screen, that
+ * screen's touches being the overlay's. False without an overlay. */
+bool video_driver_overlay_on_touch_screen(void);
 
 void *video_driver_get_ptr(void);
 
@@ -2738,11 +2815,11 @@ const video_views_layout_t *video_driver_get_views_layout(void);
 void video_driver_views_layout_flat(const video_views_map_t *map,
       unsigned dims, bool window, video_views_layout_t *out);
 #ifdef _3DS
-/* A bottom screen touch, -0x7fff to 0x7fff across it, to the core's
- * pointer in its packed frame, while it shows the core's screens;
- * -0x8000 off them. False, with @res_x and @res_y as they were, when it
- * shows none. */
-bool ctr_views_touch(int16_t x, int16_t y, int16_t *res_x, int16_t *res_y);
+/* A bottom screen touch at pixel @x, @y to the core's pointer in its
+ * packed frame, while placement shows screens there (window 1's
+ * published layout); -0x8000 off them. False, with @res_x and @res_y as
+ * they were, when it shows none. */
+bool ctr_views_touch(int x, int y, int16_t *res_x, int16_t *res_y);
 #endif
 #ifdef WIIU
 /* A GamePad touch, -0x7fff to 0x7fff across its screen, to the core's
@@ -3254,6 +3331,68 @@ float video_driver_get_hdr_max_nits(void);
  * display's where Use Display Peak is on and one is known, else the
  * driver's own fixed value, unchanged. */
 float video_driver_hdr_metadata_peak(float driver_value);
+
+/* @key's values, a slot's own over Video > HDR's as the running config
+ * has them (overrides included); NULL or "" gives Video > HDR's. Reads
+ * settings only. */
+void video_driver_hdr_resolve(const settings_t *settings, const char *key,
+      video_hdr_values_t *out);
+
+#ifdef HAVE_VIDEO_WINDOWS
+/* App thread: @key's slot; with @create, a free one or else the lowest
+ * whose display is not in @displays, its values Default; -1 for none */
+int video_driver_hdr_display_slot(settings_t *settings, const char *key,
+      const video_window_display_t *displays, unsigned count, bool create);
+#endif
+
+/* The main window's values as its driver was given them, set on the app
+ * thread. The mode changes in a driver's lifetime only to one its
+ * swapchain serves as made (video_driver_set_hdr_main_serves()), which
+ * the frames hand on; the video thread reads the brightness only at
+ * driver init, while the app thread waits. A call records that the
+ * running driver has an HDR path */
+const video_hdr_values_t *video_driver_hdr_main(void);
+
+/* App thread: the main window's values, as a driver init takes them */
+void video_driver_hdr_main_adopt(void);
+
+/* App thread: brightness goes to the running driver at once, and a
+ * mode its swapchain serves as made; true where the mode changed to
+ * another or the display's HDR capability changed and the driver has
+ * an HDR path, for the caller to restart video with CMD_EVENT_REINIT
+ * and DRIVER_VIDEO_AND_INPUT_MASK */
+bool video_driver_hdr_main_update(void);
+
+/* App thread, each frame: video_driver_hdr_main_update() when anything
+ * it goes by moved since it last ran (a new display list, an HDR
+ * setting, the driver's findings), or while a reinit it asked for is
+ * still to be made; false at once otherwise */
+bool video_driver_hdr_main_poll(void);
+
+/* Any thread, the driver at each main swapchain it makes: the modes
+ * asked (bit n for mode n) that would make it again; 0, as at each
+ * driver init, for none known */
+void video_driver_set_hdr_main_serves(unsigned serves);
+
+/* App thread: Video > HDR is offered: the main output does HDR, or a
+ * listed display does, or a screen window's surface lists HDR */
+bool video_driver_hdr_menu_offered(void);
+
+/* Any thread: whether any screen window's surface lists an HDR pair;
+ * false again at each driver init */
+void video_driver_set_window_hdr_seen(bool seen);
+
+/* App thread: a listed display's resolved mode is HDR; with no list,
+ * the main window's */
+bool video_driver_hdr_any_display_on(void);
+
+/* Any thread: what the main window's display was found to show, a
+ * video_hdr_display_state; UNKNOWN again at each driver init */
+void video_driver_set_hdr_display(unsigned state);
+unsigned video_driver_hdr_display(void);
+
+/* A core may send HDR10_2101010 frames: wanted mode > 0, latch not SDR */
+bool video_driver_hdr10_source_allowed(void);
 
 /* The GPU index to use for 'api' out of the devices in 'list'.
  *

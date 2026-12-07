@@ -591,8 +591,9 @@
 #define DEFAULT_VIDEO_D3D9EX_PRESENT false
 
 /* Screens a core sends as views may go to a window or display of their
- * own. Android puts them on a second display when there is one. */
-#if defined(ANDROID)
+ * own. Android puts them on a second display when there is one, the 3DS
+ * on its bottom screen. */
+#if defined(ANDROID) || defined(_3DS)
 #define DEFAULT_VIDEO_WINDOWS_ENABLE true
 #else
 #define DEFAULT_VIDEO_WINDOWS_ENABLE false
@@ -811,6 +812,10 @@
 #define DEFAULT_INPUT_OVERLAY_Y_SEPARATION_PORTRAIT 0.0f
 #define DEFAULT_INPUT_OVERLAY_X_OFFSET_PORTRAIT 0.0f
 #define DEFAULT_INPUT_OVERLAY_Y_OFFSET_PORTRAIT 0.0f
+
+/* Draw the overlay on a touch screen of the device's own, apart from
+ * the game's display, where the video driver has one */
+#define DEFAULT_OVERLAY_TOUCH_SCREEN true
 
 #if defined(RARCH_MOBILE)
 #define DEFAULT_OVERLAY_AUTO_ROTATE true
@@ -1078,6 +1083,7 @@
 #define DEFAULT_XMB_TITLE_MARGIN_HORIZONTAL_OFFSET 0
 #define MAXIMUM_XMB_TITLE_MARGIN                   12
 #define DEFAULT_XMB_ALPHA_FACTOR                   90
+#define DEFAULT_XMB_RIBBON_OPACITY                 100
 
 #define DEFAULT_MENU_FONT_COLOR_RED 255
 #define DEFAULT_MENU_FONT_COLOR_GREEN 255
@@ -1207,7 +1213,12 @@
 #define DEFAULT_OVERLAY_ABXY_METHOD 0
 #define DEFAULT_OVERLAY_CONTACT_SCALE 100
 
+#ifdef HAVE_LIBNX
+#define DEFAULT_MENU_SWAP_OK_CANCEL_BUTTONS false
+#else
 #define DEFAULT_MENU_SWAP_OK_CANCEL_BUTTONS true
+#endif
+
 #define DEFAULT_MENU_SWAP_SCROLL_BUTTONS false
 #define DEFAULT_MENU_SINGLECLICK_PLAYLISTS false
 #define DEFAULT_MENU_ALLOW_TABS_BACK true
@@ -2144,6 +2155,8 @@
 #define DEFAULT_DESKTOP_MENU_THUMBNAIL_TYPE 0       /* 0 boxart, 1 screenshot, 2 title, 3 logo */
 #define DEFAULT_DESKTOP_MENU_SUGGEST_LOADED_CORE_FIRST false
 #define DEFAULT_DESKTOP_MENU_SAVE_LAST_TAB false
+#define DEFAULT_DESKTOP_MENU_TOGGLE_CYCLE false
+#define DEFAULT_DESKTOP_MENU_QUICK_MENU_OPACITY 1.0f
 #define DEFAULT_DESKTOP_MENU_LAST_TAB 0
 #define DEFAULT_DESKTOP_MENU_SAVE_GEOMETRY false
 #define DEFAULT_DESKTOP_MENU_SAVE_DOCK_POSITIONS false
