@@ -354,6 +354,9 @@ typedef struct database_state_handle
    uint32_t crc_acc;
    uint8_t crc_dest;  /* enum db_crc_dest */
    uint8_t crc_fail;  /* enum db_crc_fail */
+   /* Set when the span opens: the step that would hash its first
+    * quantum asks first whether any database could take the file. */
+   uint8_t crc_claim_pending;
    /* The XDVDFS_REGION_* an Xbox title's executable says it is for,
     * or 0: picks among the releases its serial is shared by. */
    uint8_t regions;
@@ -1374,6 +1377,10 @@ static enum msg_file_type extension_to_file_type(const char *ext)
          || string_is_equal(ext_lower, "cxi")
       )
       return FILE_TYPE_3DS;
+   if (string_is_equal(ext_lower, "vpk"))
+      return FILE_TYPE_VPK;
+   if (string_is_equal(ext_lower, "pkg"))
+      return FILE_TYPE_PKG;
    return FILE_TYPE_NONE;
 }
 
@@ -1626,9 +1633,10 @@ static bool task_database_crc_begin(database_state_handle_t *db_state,
    if (!(db_state->crc_fd = task_database_crc_open(name, kind,
          &db_state->crc_left, &size)))
       return false;
-   db_state->crc_acc  = 0;
-   db_state->crc_dest = (uint8_t)dest;
-   db_state->crc_fail = (uint8_t)fail;
+   db_state->crc_acc           = 0;
+   db_state->crc_dest          = (uint8_t)dest;
+   db_state->crc_fail          = (uint8_t)fail;
+   db_state->crc_claim_pending = 1;
    if (dest == DB_CRC_DEST_ARCHIVE)
       db_state->archive_size = size;
    else
@@ -2568,6 +2576,32 @@ static int task_database_iterate_playlist(
             db->type         = DATABASE_TYPE_CRC_LOOKUP;
             db_state->serial[0] = '\0';
             RARCH_DBG("[Scanner] 3DS file serial not detected, fallback to crc.\n");
+            return task_database_crc_begin(db_state, name,
+                  TASK_DATABASE_CRC_FILE, DB_CRC_DEST_FILE, DB_CRC_FAIL_ERROR);
+         }
+         break;
+      case FILE_TYPE_VPK:
+         db_state->serial[0] = '\0';
+         if (task_database_vpk_get_serial(name, db_state->serial, sizeof(db_state->serial),&db_state->size))
+            db->type         = DATABASE_TYPE_SERIAL_LOOKUP;
+         else
+         {
+            db->type         = DATABASE_TYPE_CRC_LOOKUP;
+            db_state->serial[0] = '\0';
+            RARCH_DBG("[Scanner] VPK file serial not detected, fallback to crc.\n");
+            return task_database_crc_begin(db_state, name,
+                  TASK_DATABASE_CRC_FILE, DB_CRC_DEST_FILE, DB_CRC_FAIL_ERROR);
+         }
+         break;
+      case FILE_TYPE_PKG:
+         db_state->serial[0] = '\0';
+         if (task_database_pkg_get_serial(name, db_state->serial, sizeof(db_state->serial),&db_state->size))
+            db->type         = DATABASE_TYPE_SERIAL_LOOKUP;
+         else
+         {
+            db->type         = DATABASE_TYPE_CRC_LOOKUP;
+            db_state->serial[0] = '\0';
+            RARCH_DBG("[Scanner] PKG file serial not detected, fallback to crc.\n");
             return task_database_crc_begin(db_state, name,
                   TASK_DATABASE_CRC_FILE, DB_CRC_DEST_FILE, DB_CRC_FAIL_ERROR);
          }
@@ -4089,6 +4123,14 @@ static int task_database_iterate_serial_lookup(
    /* The serial index the size walk builds: taken below, or freed
     * where a gate passes the database over. */
    database_info_serial_index_t *si = NULL;
+   /* 3DS images and Vita packages are files, not discs: an unmatched
+    * one goes on to the crc lookup, and each keeps its core gate */
+   enum msg_file_type serial_ft     =
+      extension_to_file_type(path_get_extension(name));
+   bool serial_is_file              =
+         serial_ft == FILE_TYPE_3DS
+      || serial_ft == FILE_TYPE_VPK
+      || serial_ft == FILE_TYPE_PKG;
 #ifdef DEBUG
    RARCH_DBG("[Scanner] Serial check, list_idx %d/%d, entry_idx %d.\n",
          db_state->list_index, db_state->list->size, db_state->entry_index);
@@ -4102,10 +4144,9 @@ static int task_database_iterate_serial_lookup(
          && db_state->flags[0] & DB_STATE_FLAG_MATCHED)
       )
    {
-      /* A 3DS file the serial pass left unmatched goes to the crc
-       * lookup, reusing any crc the serial check computed. */
-      if (   db_state->list
-          && extension_to_file_type(path_get_extension(name)) == FILE_TYPE_3DS)
+      /* A 3DS file or Vita package the serial pass left unmatched goes
+       * to the crc lookup, reusing any crc the serial check computed. */
+      if (db_state->list && serial_is_file)
       {
          db_state->serial[0]   = '\0';
          db_state->list_index  = 0;
@@ -4122,9 +4163,12 @@ static int task_database_iterate_serial_lookup(
             path_contains_compressed_file);
    }
 
-   /* 3DS images, unlike discs, keep the crc lookup's core gate. */
+   /* 3DS images and Vita packages, unlike discs, keep the crc
+    * lookup's core gate: a database no installed core claims the
+    * file's extension for is passed over before its serial index is
+    * built. */
    if (   !(_db->flags & DB_HANDLE_FLAG_SCAN_WITHOUT_CORE_MATCH)
-       && extension_to_file_type(path_get_extension(name)) == FILE_TYPE_3DS
+       && serial_is_file
        && task_database_skip_unclaimed(db_state, name, NULL,
             path_contains_compressed_file))
       return SCAN_VERDICT_CONTINUE;
@@ -4449,6 +4493,30 @@ serial_query_done:
    return SCAN_VERDICT_NO_DB_MATCH;
 }
 
+/* No database the scan holds is claimed by an installed core for the
+ * extension of @name, a file of its own (not an archive, nor in one):
+ * the crc lookup's core gate would pass over every one of them, so
+ * the file's CRC could match nothing. False when the scan matches
+ * without cores, or before the claims are known. */
+static bool task_database_none_claims(manual_scan_handle_t *_db,
+      const database_state_handle_t *db_state, const char *name)
+{
+   const char *ext;
+   size_t      i;
+
+   if (   (_db->flags & DB_HANDLE_FLAG_SCAN_WITHOUT_CORE_MATCH)
+       || !db_state->list
+       || !db_state->claim_exts
+       || !db_state->flags)
+      return false;
+   ext = path_get_extension(name);
+   for (i = 0; i < db_state->list->size; i++)
+      if (   string_list_find_elem(db_state->claim_exts[i], ext)
+          && !(db_state->flags[i] & DB_STATE_FLAG_ARCHIVE_MEMBER))
+         return false;
+   return true;
+}
+
 static int task_database_iterate(
       manual_scan_handle_t *_db,
       const char *name,
@@ -4458,7 +4526,26 @@ static int task_database_iterate(
       nbio_budget_t *b)
 {
    if (db_state->crc_fd)
+   {
+      /* A file no database can take is not hashed only to be passed
+       * over by every one of them: a multi-gigabyte package or image
+       * that no installed core's databases claim ends here, unread,
+       * as the crc lookup would have ended it once the hash was done.
+       * Its CRC goes nowhere but the no-match log line. */
+      if (db_state->crc_claim_pending)
+      {
+         db_state->crc_claim_pending = 0;
+         if (   db_state->crc_dest == DB_CRC_DEST_FILE
+             && db_state->crc_pass == DB_CRC_PASS_FILE
+             && db->type           == DATABASE_TYPE_CRC_LOOKUP
+             && !path_contains_compressed_file
+             && !path_is_compressed_file(name)
+             && task_database_none_claims(_db, db_state, name))
+            return database_info_list_iterate_end_no_match(_db, db,
+                  db_state, name, path_contains_compressed_file);
+      }
       return task_database_crc_step(db_state, b);
+   }
    if (db_state->index_job && !db_state->index_ready)
    {
 #ifdef SCAN_HAVE_READERS
